@@ -12,10 +12,11 @@ user() { # name uid
 }
 user cpnotary 2101
 user cpuplink 2102
+user cpsampler 2103
 
 mkdir -p /data/cp "$BIN"
 chown cpnotary:cpnotary /data/cp
 chmod 700 /data/cp
 chmod 755 /data/opt "$BIN"
-echo "cp-setup: $(id cpnotary); $(id cpuplink)"
+echo "cp-setup: $(id cpnotary); $(id cpuplink); $(id cpsampler)"
 ls -ld /data/cp "$BIN"

@@ -14,7 +14,12 @@
  * HIGH_RESOLUTION_TIMER ability, which root has) that sends a pulse each period.
  * Mode "spin" busy-polls the clock on the dedicated core instead.
  *
- * Needs root to map the RP1 registers.
+ * Needs root to map the RP1 registers and to set the timer's tolerance. Once
+ * that is done (registers mapped, shared memory open, core, priority, memory
+ * locked, timer created with its tolerance), it drops to user cpsampler and
+ * denies and locks every ability, root and non-root, then arms the timer.
+ * It then re-tries the privileged steps and logs the errno each returns.
+ * -N keeps root and every ability (for comparison runs only).
  */
 #include <errno.h>
 #include <signal.h>
@@ -27,6 +32,9 @@
 #include <time.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <grp.h>
+#include <pwd.h>
+#include <sys/procmgr.h>
 
 #include "cp_rt.h"
 #include "cp_shm.h"
@@ -43,8 +51,44 @@ static struct cp_ticks_shm *shm;
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m timer|spin] [-v]\n");
+    fprintf(stderr, "usage: odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m timer|spin] [-v]\n"
+                    "                   [-U user] [-N]\n");
     exit(2);
+}
+
+/* Switch to `user`, then deny and lock all abilities. Returns abilities denied, or -1. */
+static int drop_privileges(const char *user)
+{
+    struct passwd *pw = getpwnam(user);
+    if (!pw) { fprintf(stderr, "odo-sampler: no user %s\n", user); return -1; }
+    if (setgroups(0, NULL) != 0 || setgid(pw->pw_gid) != 0 || setuid(pw->pw_uid) != 0) {
+        perror("odo-sampler: switch user");
+        return -1;
+    }
+    int k = 0;
+    for (unsigned id = 0; id < 128; id++)
+        if (procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY |
+                               PROCMGR_AOP_LOCK | id, PROCMGR_AID_EOL) == EOK)
+            k++;
+    return k;
+}
+
+/* After the drop: try what root could do, and log what QNX actually returns. */
+static void self_test(void)
+{
+    struct rp1_gpio g2;
+    errno = 0;
+    bool mapped = rp1_gpio_open(&g2, false);
+    int e1 = errno;
+    errno = 0;
+    int r2 = setuid(0);
+    int e2 = errno;
+    struct sched_param sp = {.sched_priority = 200};
+    int e3 = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    fprintf(stderr, "odo-sampler: after drop: map RP1 again: %s (errno %d %s); setuid(0): %s (errno %d %s); "
+                    "raise to FIFO 200: errno %d %s\n",
+            mapped ? "ALLOWED" : "refused", e1, strerror(e1), r2 == 0 ? "ALLOWED" : "refused", e2, strerror(e2),
+            e3, strerror(e3));
 }
 
 /* -v: a low-priority thread on core 0 that prints what the sampler publishes. */
@@ -68,9 +112,10 @@ static void *verbose_thread(void *arg)
 int main(int argc, char **argv)
 {
     unsigned period_us = 100, need = 2, core = 3;
-    int prio = 60, verbose = 0, spin = 0;
+    int prio = 60, verbose = 0, spin = 0, keep_root = 0;
+    const char *user = "cpsampler";
     int c;
-    while ((c = getopt(argc, argv, "p:d:c:r:m:v")) != -1) {
+    while ((c = getopt(argc, argv, "p:d:c:r:m:vU:N")) != -1) {
         switch (c) {
         case 'p': period_us = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'd': need = (unsigned)strtoul(optarg, NULL, 0); break;
@@ -81,6 +126,8 @@ int main(int argc, char **argv)
             else if (strcmp(optarg, "timer") != 0) usage();
             break;
         case 'v': verbose = 1; break;
+        case 'U': user = optarg; break;
+        case 'N': keep_root = 1; break;
         default: usage();
         }
     }
@@ -129,24 +176,44 @@ int main(int argc, char **argv)
 
     int chid = -1;
     timer_t timer;
+    struct itimerspec tol, its;
     uint64_t start = cp_now_ns(); /* origin of the sample grid: sample k is due at start + k*period */
     if (!spin) {
         chid = ChannelCreate(_NTO_CHF_PRIVATE);
         int coid = chid == -1 ? -1 : ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
         struct sigevent ev;
         SIGEV_PULSE_INIT(&ev, coid, prio, PULSE_CODE_TICK, 0);
-        struct itimerspec tol, its;
         memset(&tol, 0, sizeof tol);
         tol.it_value.tv_nsec = 1; /* high-resolution: fire as close to the time as the hardware can */
         memset(&its, 0, sizeof its);
         its.it_value.tv_nsec = (long)period_ns;
         its.it_interval.tv_nsec = (long)period_ns;
         if (coid == -1 || timer_create(CLOCK_MONOTONIC, &ev, &timer) != 0 ||
-            timer_settime(timer, TIMER_TOLERANCE, &tol, NULL) != 0 ||
-            (start = cp_now_ns(), timer_settime(timer, 0, &its, NULL)) != 0) {
+            timer_settime(timer, TIMER_TOLERANCE, &tol, NULL) != 0) {
             perror("odo-sampler: high-resolution timer");
             return 1;
         }
+    }
+
+    /* Everything privileged is done. Drop, then arm the timer, so a timer that
+     * needed the ability at arm time would fail here rather than run coarse. */
+    if (keep_root) {
+        fprintf(stderr, "odo-sampler: -N: keeping root and all abilities (comparison run)\n");
+    } else {
+        int denied = drop_privileges(user);
+        if (denied < 0) return 1;
+        fprintf(stderr, "odo-sampler: now uid %d gid %d, %d abilities denied and locked\n",
+                (int)getuid(), (int)getgid(), denied);
+        self_test();
+    }
+
+    if (!spin) {
+        start = cp_now_ns();
+        if (timer_settime(timer, 0, &its, NULL) != 0) {
+            perror("odo-sampler: arm timer after dropping privileges");
+            return 1;
+        }
+        fprintf(stderr, "odo-sampler: hr timer armed, %u us\n", period_us);
     }
 
     cp_deb_t da = {0}, db = {0};
