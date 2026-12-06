@@ -1,0 +1,153 @@
+"""Certificate tests: verdicts and what the page says, from synthetic chains."""
+import importlib.util
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+from nacl.signing import SigningKey
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import cpchain as cc  # noqa: E402
+from test_registry import drive  # noqa: E402
+from test_verify import build  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("cpcert", os.path.join(HERE, "cp-certificate.py"))
+cert = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cert)
+reg = cert.reg
+
+OTHER = SigningKey(bytes(32))
+
+
+def episodes():
+    """Healthy driving with a blocker episode, a scaled-feed episode, a tamper attempt and a power loss."""
+    r = drive(10)
+    d = r[-1]["dist"]
+    r += [dict(rtype=7, boot=1, mono=20, ta=90, tb=90, dist=d, dist_b=d, aux=4242, aux2=1001 | (2 << 32) | (1 << 48)),
+          dict(rtype=8, boot=1, mono=21, ta=90, tb=100, dist=d, dist_b=d + 8000, aux=1, aux2=8000),
+          dict(rtype=12, boot=1, mono=22, ta=95, tb=140, dist=d + 250, dist_b=d + 40250, aux=1, aux2=40000),
+          dict(rtype=15, boot=1, mono=23, ta=150, tb=230, dist=d + 3000, dist_b=d + 47000, aux=600000,
+               aux2=10000 | (4000 << 32), flags=4),
+          dict(rtype=16, boot=1, mono=24, ta=200, tb=330, dist=d + 5500, dist_b=d + 54500, aux=650000, aux2=9000),
+          dict(rtype=5, boot=2, mono=1, ta=0, tb=0, dist=d + 5500, dist_b=d + 54500, aux2=14),
+          dict(rtype=2, boot=2, mono=2, ta=10, tb=10, dist=d + 6000, dist_b=d + 55000)]
+    return r
+
+
+class CertificateTests(unittest.TestCase):
+    def setUp(self):
+        self.db = reg.open_db(os.path.join(tempfile.mkdtemp(), "r.sqlite"))
+        self._out = sys.stdout
+        sys.stdout = open(os.devnull, "w")
+
+    def tearDown(self):
+        sys.stdout.close()
+        sys.stdout = self._out
+
+    def page(self, f):
+        h = cert.render_html(f)
+        # Static, self-contained: no scripts, no external URLs.
+        self.assertNotIn("<script", h)
+        self.assertIsNone(re.search(r'(src|href)\s*=\s*"(https?:)?//', h))
+        self.assertNotIn("@import", h)
+        self.assertIn('name="viewport"', h)
+        return h
+
+    def test_clean_verified_with_registry(self):
+        data = build(episodes())
+        reg.enroll(self.db, build(episodes()[:12]), "TEST-VIN-1", now=1000)
+        f = cert.facts(data, self.db, now=1050)
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertTrue(f["key_matches_enrolled"])
+        self.assertEqual(f["registry"]["anchored_seq"], 11)
+        self.assertEqual(f["uncounted_m"], 49.0)  # 40 m blocker + 9 m scaled, from the signed episodes
+        self.assertTrue(any("verified by signature only" in t and "Records 12 to 16" in t for t in f["not_checked"]))
+        h = self.page(f)
+        self.assertIn("VERIFIED", h)
+        self.assertIn("40.0 m not counted", h)
+        self.assertIn("refused with EPERM", h)  # errno 1 stored in the record
+        self.assertIn("TEST-VIN-1", h)
+
+    def test_tampered(self):
+        data = bytearray(build(episodes()))
+        data[cc.HDR + 6 * cc.REC + 48] ^= 1
+        reg.enroll(self.db, build(episodes()[:5]), now=1000)
+        f = cert.facts(bytes(data), self.db, now=1050)
+        self.assertEqual(f["verdict"], "TAMPERED")
+        self.assertEqual(f["bad_seq"], 6)
+        self.assertIn("Record 6 fails verification", f["reason"])
+        h = self.page(f)
+        self.assertIn("TAMPERED", h)
+        self.assertIn("Records 0 to 5", h)
+
+    def test_rolled_back(self):
+        reg.enroll(self.db, build(drive(10)), now=1000)
+        self.assertEqual(reg.classify(self.db, cc.device_id_for("TEST-VIN-1").hex(), None,
+                                      cc.split_export(build(drive(30)))[1][10:], now=1100)["status"], "OK")
+        restored = build(drive(10) + [dict(rtype=5, boot=2, mono=1, ta=0, tb=0, dist=45000, dist_b=45000, aux2=9)])
+        f = cert.facts(restored, self.db, now=1200)
+        self.assertEqual(f["verdict"], "ROLLBACK")
+        self.assertIn("older copy", f["reason"])
+        self.assertIn("0.145 km", f["reason"])  # what the registry saw
+        h = self.page(f)
+        self.assertIn("ROLLBACK", h)
+        # The certificate never moves the registry's anchor.
+        a = self.db.execute("SELECT seq FROM anchor").fetchone()["seq"]
+        self.assertEqual(a, 29)
+
+    def test_fork(self):
+        reg.enroll(self.db, build(drive(20)), now=1000)
+        alt = build(drive(25, extra={k: dict(dist=k * 6000, dist_b=k * 6000) for k in range(12, 25)}))
+        f = cert.facts(alt, self.db, now=1100)
+        self.assertEqual(f["verdict"], "FORK")
+        self.page(f)
+
+    def test_unknown_key(self):
+        reg.enroll(self.db, build(drive(10)), now=1000)
+        f = cert.facts(build(drive(15), OTHER), self.db, now=1100)
+        self.assertEqual(f["verdict"], "UNKNOWN KEY")
+        self.assertFalse(f["key_matches_enrolled"])
+        h = self.page(f)
+        self.assertIn("does NOT match", h)
+
+    def test_no_registry_says_so(self):
+        f = cert.facts(build(drive(10)), None)
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertTrue(any("older copy" in t for t in f["not_checked"]))
+        self.assertTrue(any("self" in c["text"] and "not independently trusted" in c["text"] for c in f["checks"]))
+        self.page(f)
+
+    def test_not_enrolled(self):
+        f = cert.facts(build(drive(10)), self.db)
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertTrue(any(not c["ok"] and "enrolled" in c["text"] for c in f["checks"]))
+
+    def test_stale_is_reported(self):
+        reg.enroll(self.db, build(drive(10)), now=1000)
+        f = cert.facts(build(drive(10)), self.db, stale_s=120, now=5000)
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertTrue(any("has not reported" in t for t in f["not_checked"]))
+
+    def test_html_escapes_untrusted_text(self):
+        self.db.execute("INSERT INTO devices (device_id, pubkey, vin, enrolled_at) VALUES (?,?,?,?)",
+                        (cc.device_id_for("TEST-VIN-1").hex(), bytes(SigningKey(bytes(range(32))).verify_key).hex(),
+                         "<img src=x onerror=alert(1)>", 1000))
+        self.db.execute("INSERT INTO anchor (device_id, seq, boot_id, dist_mm, dist_b_mm, hash, raw, time)"
+                        " VALUES (?,?,?,?,?,?,?,?)", (cc.device_id_for("TEST-VIN-1").hex(), 0, 1, 0, 0,
+                                                      cc.parse(cc.split_export(build(drive(5)))[1][0])["hash"].hex(),
+                                                      cc.split_export(build(drive(5)))[1][0], 1000))
+        h = self.page(cert.facts(build(drive(5)), self.db, now=1001))
+        self.assertNotIn("<img src=x", h)
+        self.assertIn("&lt;img src=x", h)
+
+    def test_truncated_export(self):
+        f = cert.facts(build(drive(5))[:-7], None)
+        self.assertEqual(f["verdict"], "TAMPERED")
+        self.page(f)
+
+
+if __name__ == "__main__":
+    unittest.main()
