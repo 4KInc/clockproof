@@ -1,0 +1,119 @@
+# A5/M10 rollback demo, 2026-12-06 14:46 CST (Mac time). Output verbatim.
+# Pi qnxuser@qnxpi.local, registry on the Mac at 192.168.2.1:47210, uplink every 10 s (demo; default 30 s).
+
+### 0. Device enrolled with the registry
+$ tools/cp-registry.py --db build/registry/registry.sqlite enroll build/registry/enroll.bin --vin CLOCKPROOF-DEMO-0001
+2026-12-06T14:46:29 50919236885f866dc87b144f46db95ad ENROLLED: trust on first enroll; key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb, 75 records anchored
+{"status": "ENROLLED", "device_id": "50919236885f866dc87b144f46db95ad", "key": "5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb", "anchored_seq": 74, "detail": "trust on first enroll; key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb, 75 records anchored"}
+$ tools/cp-registry.py --db build/registry/registry.sqlite status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 74 at 0.000 km  last upload 1 s ago
+
+### 1. Car running and reporting
+odo-ctl: 3 checkpoint(s) signed
+2026-12-06T20:46:31 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+2026-12-06T20:46:31 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-12-06T20:46:41 odo-uplink: sent seq 75..80: OK, anchored seq 80: 6 new records; anchored seq 80 at 0.000 km
+2026-12-06T20:46:41 odo-uplink: notary signed ANCHORED for seq 80
+$ tools/cp-registry.py --db build/registry/registry.sqlite status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 80 at 0.000 km  last upload 2 s ago
+
+### 2. Copy of /data/cp taken (as an image of the card would be), car stopped cleanly first
+total 48
+drwx------  2 cpnotary cpnotary  4096 2026-12-06 20:46 .
+drwxr-xr-x  9 root     root      4096 2026-12-06 20:46 ..
+-rw-------  1 cpnotary cpnotary 15936 2026-12-06 20:46 chain.log
+-rw-------  1 cpnotary cpnotary    64 2026-12-06 20:46 head.A
+-rw-------  1 cpnotary cpnotary    64 2026-12-06 20:46 head.B
+-r--------  1 cpnotary cpnotary    32 2026-09-02 00:13 key
+-r--r--r--  1 cpnotary cpnotary    32 2026-09-02 00:13 key.pub
+copy holds the chain up to about seq 84 (plus this start's records)
+
+### 3. The car drives on: more records, anchored by the registry
+odo-ctl: 20 checkpoint(s) signed
+2026-12-06T20:46:47 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+2026-12-06T20:46:47 odo-uplink: sent seq 81..104: OK, anchored seq 104: 24 new records; anchored seq 104 at 0.000 km
+2026-12-06T20:46:47 odo-uplink: notary signed ANCHORED for seq 104
+$ tools/cp-registry.py --db build/registry/registry.sqlite status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 104 at 0.000 km  last upload 3 s ago
+
+### 4. Attack: stop the car, put the old copy back, reboot
+total 48
+drwx------  2 cpnotary cpnotary  4096 2026-12-06 20:46 .
+drwxr-xr-x  8 root     root      4096 2026-12-06 20:46 ..
+-rw-------  1 cpnotary cpnotary 15936 2026-12-06 20:46 chain.log
+-rw-------  1 cpnotary cpnotary    64 2026-12-06 20:46 head.A
+-rw-------  1 cpnotary cpnotary    64 2026-12-06 20:46 head.B
+-r--------  1 cpnotary cpnotary    32 2026-09-02 00:13 key
+-r--r--r--  1 cpnotary cpnotary    32 2026-09-02 00:13 key.pub
+QNX qnxpi 8.0.0 2026/06/05-16:21:14EDT RaspberryPi5 aarch64le
+CPU:AARCH64 Release:8.0.0  FreeMem:3475MB/4032MB BootTime:Jan 01 00:00:00 UTC 1970
+
+### 5. The restored car boots and reports
+{"km":0.000,"km_b":0.000,"boot":3,"seq":83,"hash":"9bf1272237ee8fe3613adfa8b16da0ff3621d5728bcd232763fe444af36ef6cc","anchor":80,"in_gap":0,"blocker":0,"scaled":0,"ratio_ppm":0,"model":"fixed tolerance 0.95-1.05 (no trained model)","events":1,"last_event":"BOOT","tamper_suppressed":0,"sampler_pid":1716264,"sampler_late_max_ns":66723,"sampler_missed":0,"notary_uid":2101,"abilities_denied":91}
+1970-01-01T00:00:15 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+1970-01-01T00:00:15 odo-uplink: sent seq 83..83: ROLLBACK, anchored seq 104: head seq 83 at 0.000 km is behind the anchor seq 104 at 0.000 km
+$ tools/cp-registry.py --db build/registry/registry.sqlite status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 104 at 0.000 km  last upload 2 s ago  FLAG ROLLBACK
+$ tools/cp-verify.py build/registry/restored.bin --no-colour
+warning: no trusted key given: checked against the key GENESIS names (self-consistent only)
+   seq  boot       km (A)       km (B)  event
+     0     1        0.000        0.000  GENESIS           calibration 50000 um/tick
+     1     1        0.000        0.000  SHUTDOWN          
+     2     1        0.000        0.000  GAP               notary restart, 2436.7 ms
+     3     1        0.000        0.000  RESUME            after notary restart
+     4     1        0.000        0.000  TAMPER_ATTEMPT    pid 16142386 uid 1000 tried open for write: refused with EPERM
+     5     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 4 (registry time 1796588340, as reported)
+     6     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried open for write: refused with EPERM
+     7     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried open for write: refused with EPERM
+     8     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried write: refused with EPERM
+     9     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried chmod: refused with EPERM
+    10     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried unlink: refused with EPERM
+    11     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 10 (registry time 1796588350, as reported)
+    12     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried open for write: refused with EPERM
+    13     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried open for write: refused with EPERM
+    14     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried write: refused with EPERM
+    15     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried chmod: refused with EPERM
+    16     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried unlink: refused with EPERM
+    17     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried open for write: refused with EPERM
+    18     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried open for write: refused with EPERM
+    19     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried write: refused with EPERM
+    20     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried chmod: refused with EPERM
+    21     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried unlink: refused with EPERM
+    22     1        0.000        0.000  TAMPER_ATTEMPT    pid 16728114 uid 1000 tried open for write: refused with EPERM
+    23     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 22 (registry time 1796588380, as reported)
+    24     1        0.000        0.000  SHUTDOWN          
+    25     1        0.000        0.000  GAP               notary restart, 1484376.7 ms
+    26     1        0.000        0.000  RESUME            after notary restart
+    30     1        0.000        0.000  SHUTDOWN          
+    31     2        0.000        0.000  BOOT              clean start after SHUTDOWN at seq 30
+    72     2        0.000        0.000  SHUTDOWN          
+    73     2        0.000        0.000  GAP               notary restart, 31241.6 ms
+    74     2        0.000        0.000  RESUME            after notary restart
+    75     2        0.000        0.000  SHUTDOWN          
+    76     2        0.000        0.000  GAP               notary restart, 2081.1 ms
+    77     2        0.000        0.000  RESUME            after notary restart
+    81     2        0.000        0.000  ANCHORED          registry acknowledged up to seq 80 (registry time 1796590001, as reported)
+    82     2        0.000        0.000  SHUTDOWN          
+    83     3        0.000        0.000  BOOT              clean start after SHUTDOWN at seq 82
+
+format v2, records 84, boots 3, odometer 0.000 km
+device 50919236885f866dc87b144f46db95ad
+events: ANCHORED 4, BOOT 2, GAP 4, GENESIS 1, RESUME 4, SHUTDOWN 6, TAMPER_ATTEMPT 17
+key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb (named by GENESIS, not independently trusted)
+CHAIN OK: 84 records, every link and signature verified
+ROLLBACK: wrote results/a5-certificate-rollback.html
+
+### 6. The restored car keeps writing until it passes the anchored seq: a second history
+odo-ctl: 40 checkpoint(s) signed
+2026-12-06T20:47:26 odo-uplink: sent seq 105..123: FORK, anchored seq 104: seq 105 does not chain from the anchored seq 104
+$ tools/cp-registry.py --db build/registry/registry.sqlite status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 104 at 0.000 km  last upload 1 s ago  FLAG FORK
+$ tools/cp-registry.py --db build/registry/registry.sqlite log
+2026-12-06T14:46:29 50919236885f866dc87b144f46db95ad ENROLLED: trust on first enroll; key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb, 75 records anchored
+2026-12-06T14:46:41 50919236885f866dc87b144f46db95ad OK: 6 new records; anchored seq 80 at 0.000 km
+2026-12-06T14:46:47 50919236885f866dc87b144f46db95ad OK: 24 new records; anchored seq 104 at 0.000 km
+2026-12-06T14:47:16 50919236885f866dc87b144f46db95ad ROLLBACK: head seq 83 at 0.000 km is behind the anchor seq 104 at 0.000 km
+2026-12-06T14:47:26 50919236885f866dc87b144f46db95ad FORK: seq 105 does not chain from the anchored seq 104
+FORK: wrote results/a5-certificate-fork.html
+
+### done
