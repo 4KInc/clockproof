@@ -1,0 +1,450 @@
+#!/usr/bin/env python3
+"""Rig tests M1, M5 and M7, run from the Mac. Each one is a single command that prompts
+for what a person has to do (wave a magnet, flip the switch, pull the power), collects
+the evidence from the Pi and writes a report with a PASS/FAIL per exit test.
+
+    cp-rig.py m1 magnet            Hall A and B on GPIO 5/6: wave a magnet past each
+    cp-rig.py m1 pico              Pico on GPIO 5/6: 1,000 pulses on both, then a ratio run
+    cp-rig.py m5 [--trials 10] [--normal-min 10]
+                                   blocker switch, wheel spinning: latency per flip, then
+                                   normal running with no false alarm
+    cp-rig.py m7 [--trials 10] [--registry IP]
+                                   power pulls mid-spin: chain verifies, POWERLOSS each time,
+                                   distance lost per pull
+
+Evidence (in results/rig/<test>-<time>/): the chain exported from the car, the
+`odo-ticks -t` trace (sampler publish time and counters every 10 ms), the marks
+placed at each prompt, and report.txt. Timings come from the Pi's own monotonic clock,
+which stamps both the trace and every record; the Mac's clock is only used to pace
+the prompts.
+
+How each figure is derived (see the functions below; they are unit-tested in
+tools/test_rig.py):
+  M5 latency  = BLOCKER_SUSPECT's mono_ns - the first trace sample showing A at its final
+                count. That sample comes up to one trace period plus one publish period
+                (10 + 5 ms) after A's last tick, and the switch opened at or after that
+                tick, so the figure can be below the true time from the flip by at most
+                one tick period plus 15 ms. Both bounds are printed.
+  M7 loss     = km in the last status read before the link dropped - km of the last
+                record that survived (POWERLOSS points at it). Distance driven after that
+                last status read (at most the poll interval) is not seen by either.
+
+The stack must be running (cp-run.sh start), except for `m1` which needs the sampler only.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import cpchain  # noqa: E402
+
+SSH_OPTS = ["-o", "MACs=hmac-sha2-256", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5"]
+CP = "/data/home/qnxuser/cp"
+TRACE = "/tmp/cp-rig-trace.txt"
+LATENCY_LIMIT_S = 2.5          # M5 exit test
+CKPT_M, CKPT_S = 100.0, 10.0   # notary defaults (cp_notary_cfg_default): a checkpoint every 100 m or 10 s
+ALARMS = ("BLOCKER_SUSPECT", "SENSOR_MISMATCH", "SCALED_FEED")
+
+
+# ---- analysis (pure, tested) ----------------------------------------------------------
+
+def parse_trace(lines):
+    """odo-ticks -t and -m output -> (samples [(mono_ns, a, b, level)], marks [(mono_ns, label)])."""
+    samples, marks = [], []
+    for line in lines:
+        p = line.split()
+        if len(p) == 5 and p[0] == "T":
+            samples.append((int(p[1]), int(p[2]), int(p[3]), int(p[4])))
+        elif len(p) >= 3 and p[0] == "M":
+            marks.append((int(p[1]), " ".join(p[2:])))
+    samples.sort()
+    return samples, marks
+
+
+def first_at(samples, a_count, after=0):
+    """First trace sample (after `after`) whose A count has reached a_count."""
+    for s in samples:
+        if s[0] >= after and s[1] >= a_count:
+            return s
+    return None
+
+
+def window(marks, start_label, end_label):
+    t0 = next((t for t, l in marks if l == start_label), None)
+    t1 = next((t for t, l in marks if l == end_label), None)
+    return t0, t1
+
+
+def tick_period_ns(samples, t0, t1, ch=1):
+    """Mean interval between ticks of channel ch (1 = A, 2 = B) over [t0, t1]; None if none."""
+    pts = [s for s in samples if t0 <= s[0] <= t1]
+    if len(pts) < 2 or pts[-1][ch] == pts[0][ch]:
+        return None
+    return (pts[-1][0] - pts[0][0]) / (pts[-1][ch] - pts[0][ch])
+
+
+def m5_trials(recs, samples, marks, trials):
+    """Per trial: the first BLOCKER_SUSPECT (source AB) after 'trial N open', timed against A's
+    last tick. Trial N's window runs from its open mark to the next trial's open mark."""
+    out = []
+    opens = [next((t for t, l in marks if l == "trial %d open" % i), None) for i in range(1, trials + 1)]
+    ends = opens[1:] + [next((t for t, l in marks if l == "normal start"), None) or float("inf")]
+    for i, (t0, t1) in enumerate(zip(opens, ends), 1):
+        r = {"trial": i, "ok": False}
+        out.append(r)
+        if t0 is None:
+            r["why"] = "no open mark"
+            continue
+        sus = [x for x in recs if x["name"] == "BLOCKER_SUSPECT" and x["aux"] == 1 and t0 <= x["mono_ns"] < t1]
+        per = tick_period_ns(samples, t0 - 2_000_000_000, t0)   # A's tick period over the 2 s before the flip
+        r["a_period_ms"] = per / 1e6 if per else None
+        if not sus:
+            r["why"] = "no BLOCKER_SUSPECT"
+            continue
+        x = sus[0]
+        seen = first_at(samples, x["ticks_a"], after=0)
+        if seen is None:
+            r["why"] = "A's final count not in the trace"
+            continue
+        r["latency_s"] = (x["mono_ns"] - seen[0]) / 1e9
+        r["b_ticks"] = x["ticks_b"] - seen[2]
+        r["mm_not_counted"] = x["aux2"]
+        r["seq"] = x["seq"]
+        clear = [c for c in recs if c["name"] == "BLOCKER_CLEAR" and c["mono_ns"] > x["mono_ns"] and c["mono_ns"] < t1]
+        r["clear_mm"] = clear[0]["aux2"] if clear else None
+        r["ok"] = r["latency_s"] <= LATENCY_LIMIT_S
+        if not r["ok"]:
+            r["why"] = "later than %.1f s" % LATENCY_LIMIT_S
+    return out
+
+
+def m5_normal(recs, samples, marks):
+    t0, t1 = window(marks, "normal start", "normal end")
+    if t0 is None or t1 is None:
+        return None
+    alarms = [x for x in recs if x["name"] in ALARMS and t0 <= x["mono_ns"] <= t1]
+    pts = [s for s in samples if t0 <= s[0] <= t1]
+    da = pts[-1][1] - pts[0][1] if pts else 0
+    db = pts[-1][2] - pts[0][2] if pts else 0
+    return {"secs": (t1 - t0) / 1e9, "alarms": [(x["seq"], x["name"]) for x in alarms],
+            "ticks_a": da, "ticks_b": db, "ok": not alarms and db > 0}
+
+
+def status_mm(s):
+    """Odometer in mm from a status line: exact "mm" (newer notary), else km (1 m resolution)."""
+    return s["mm"] if "mm" in s else s["km"] * 1e6
+
+
+def m7_check(recs, last_status, powerloss_before, speed_mps, poll_s):
+    """After one pull: the chain verified (recs), one more POWERLOSS than before, nothing the
+    car reported before the pull is missing, and the distance lost."""
+    pl = [x for x in recs if x["name"] == "POWERLOSS"]
+    r = {"powerloss": len(pl) - powerloss_before, "ok": False}
+    if r["powerloss"] != 1:
+        r["why"] = "expected exactly 1 new POWERLOSS, found %d" % r["powerloss"]
+        return r
+    p = pl[-1]   # status "seq" is the last record appended, and append returns only after fsync
+    r["powerloss_seq"] = p["seq"]
+    r["durable_seq"] = p["aux2"]
+    r["reported_seq"] = last_status["seq"]
+    durable = next(x for x in recs if x["seq"] == p["aux2"])
+    r["loss_m"] = (status_mm(last_status) - durable["dist_mm"]) / 1000.0
+    r["allowed_m"] = min(CKPT_M, speed_mps * CKPT_S) + speed_mps * poll_s
+    r["speed_mps"] = speed_mps
+    if p["aux2"] < last_status["seq"]:
+        r["why"] = "records up to seq %d were reported but only %d survived" % (last_status["seq"], p["aux2"])
+    elif r["loss_m"] > r["allowed_m"] + 1e-6:
+        r["why"] = "lost %.3f m, more than one checkpoint interval (%.3f m)" % (r["loss_m"], r["allowed_m"])
+    else:
+        r["ok"] = True
+    return r
+
+
+# ---- the Pi -----------------------------------------------------------------------------
+
+class Pi:
+    def __init__(self, host):
+        self.host = host
+
+    def run(self, cmd, check=True, binary=False, timeout=60):
+        # stdin from /dev/null: otherwise ssh reads what the person types at the prompts
+        p = subprocess.run(["ssh"] + SSH_OPTS + [self.host, cmd], capture_output=True, timeout=timeout,
+                           text=not binary, stdin=subprocess.DEVNULL)
+        if check and p.returncode:
+            raise RuntimeError("on the Pi: %s\n%s" % (cmd, p.stderr))
+        return p.stdout
+
+    def up(self):
+        try:
+            return subprocess.run(["ssh"] + SSH_OPTS + [self.host, "true"], capture_output=True,
+                                  timeout=10, stdin=subprocess.DEVNULL).returncode == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+    def status(self):
+        try:
+            return json.loads(self.run("cat /dev/odo/status", timeout=10))
+        except Exception:
+            return None
+
+    def chain(self):
+        return self.run("cat /dev/odo/chain", binary=True)
+
+    def trace_start(self):
+        # >> (O_APPEND) for both the trace and the marks: with > the trace writes at its own
+        # offset and overwrites the marks
+        self.run("slay -f odo-ticks 2>/dev/null; rm -f %s; nohup %s/odo-ticks -t 10 >>%s 2>&1 </dev/null &"
+                 % (TRACE, CP, TRACE), check=False)
+        time.sleep(1)
+
+    def mark(self, label):
+        self.run("%s/odo-ticks -m '%s' >>%s" % (CP, label, TRACE))
+
+    def trace_stop(self):
+        self.run("slay -f odo-ticks 2>/dev/null", check=False)
+        return self.run("cat %s" % TRACE)
+
+    def sampler_running(self):
+        # not pidin: run as qnxuser it lists only qnxuser's own processes
+        return ", running (" in self.run("%s/odo-ticks" % CP, check=False)
+
+
+def ask(msg):
+    input("\n>>> %s\n    press Enter when done " % msg)
+
+
+def countdown(secs, what):
+    end = time.time() + secs
+    while time.time() < end:
+        print("\r    %s: %3d s left " % (what, int(end - time.time())), end="", flush=True)
+        time.sleep(1)
+    print()
+
+
+class Report:
+    def __init__(self, test):
+        self.dir = os.path.join(REPO, "results", "rig", "%s-%s" % (test, time.strftime("%Y%m%d-%H%M%S")))
+        os.makedirs(self.dir, exist_ok=True)
+        self.lines = []
+
+    def __call__(self, line=""):
+        print(line)
+        self.lines.append(line)
+
+    def save(self, name, data):
+        mode = "wb" if isinstance(data, bytes) else "w"
+        with open(os.path.join(self.dir, name), mode) as f:
+            f.write(data)
+
+    def close(self):
+        self.save("report.txt", "\n".join(self.lines) + "\n")
+        print("\nreport and evidence: %s" % os.path.relpath(self.dir, REPO))
+
+
+def snapshot_diff(pi, before):
+    out = pi.run("%s/odo-ticks -d /tmp/cp-rig.snap" % CP)
+    first = out.splitlines()[0]
+    f = dict(kv.split("=") for kv in first.split()[:5])
+    return int(f["ticks_a"]), int(f["ticks_b"]), int(f["missed"]), out
+
+
+# ---- M1 ---------------------------------------------------------------------------------
+
+def m1(pi, a):
+    rep = Report("m1-" + a.part)
+    if not pi.sampler_running():
+        sys.exit("odo-sampler is not running: sudo sh cp/cp-run.sh start <mac-ip> first")
+    rep("M1 %s, %s" % (a.part, time.strftime("%Y-%m-%d %H:%M:%S")))
+    ok = True
+    if a.part == "magnet":
+        for ch, gpio in (("A", 5), ("B", 6)):
+            pi.run("%s/odo-ticks -s /tmp/cp-rig.snap" % CP)
+            ask("Wave a magnet past Hall %s (GPIO %d) about 10 times, keeping it away from the other sensor" % (ch, gpio))
+            ta, tb, missed, out = snapshot_diff(pi, None)
+            mine, other = (ta, tb) if ch == "A" else (tb, ta)
+            good = mine > 0
+            ok &= good
+            rep("Hall %s: %s counted %d, the other channel %d, missed samples %d -> %s" %
+                (ch, ch, mine, other, missed, "PASS" if good else "FAIL (no ticks)"))
+            if other:
+                rep("  note: the other sensor counted too; move the sensors apart or wave closer to one")
+    else:
+        mp = os.environ.get("MPREMOTE", os.path.join(REPO, ".venv", "bin", "mpremote"))
+        subprocess.run([mp, "cp", os.path.join(REPO, "pico", "pulsegen.py"), ":pulsegen.py"], check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        runs = [("go(1000, 1000, both=True)", 1000, 1000, "1,000 pulses on both channels"),
+                ("ratio(scaled(0.8, hz=1000, before=1, during=2, after=1))", 3600, 4000,
+                 "ratio mode, A = 0.8 x B for 2 s (first run of ratio() on the board)")]
+        for call, want_a, want_b, what in runs:
+            pi.run("%s/odo-ticks -s /tmp/cp-rig.snap" % CP)
+            p = subprocess.run([mp, "exec", "import pulsegen as p; from pulsegen import *; p.%s" % call],
+                               capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            time.sleep(0.5)
+            ta, tb, missed, out = snapshot_diff(pi, None)
+            good = p.returncode == 0 and ta == want_a and tb == want_b and missed == 0
+            ok &= good
+            rep("%s: Pico planned A %d, B %d; Pi counted A %d, B %d, missed %d -> %s" %
+                (what, want_a, want_b, ta, tb, missed, "PASS" if good else "FAIL"))
+            rep("  pico: " + " | ".join(l for l in p.stdout.splitlines() if l.startswith(("DONE", "START", "PLAN total"))))
+            if p.returncode:
+                rep("  pico error: " + p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "  pico exit %d" % p.returncode)
+    rep("M1 %s: %s" % (a.part, "PASSED" if ok else "FAILED"))
+    rep.close()
+    return 0 if ok else 1
+
+
+# ---- M5 ---------------------------------------------------------------------------------
+
+def m5(pi, a):
+    rep = Report("m5")
+    if not pi.status():
+        sys.exit("no /dev/odo/status: start the stack first (cp-run.sh start)")
+    print("M5: the wheel must be spinning, with the blocker switch closed (A counting).")
+    pi.trace_start()
+    for i in range(1, a.trials + 1):
+        ask("Trial %d/%d: flip the blocker switch OFF (open: A stops), with the wheel spinning" % (i, a.trials))
+        pi.mark("trial %d open" % i)
+        countdown(a.hold, "hold it open")
+        ask("Flip the blocker switch back ON (closed)")
+        pi.mark("trial %d close" % i)
+        countdown(a.settle, "settling")
+    ask("Normal running: switch ON, wheel spinning; %d minutes with no false alarm. Ready?" % a.normal_min)
+    pi.mark("normal start")
+    countdown(a.normal_min * 60, "normal running")
+    pi.mark("normal end")
+    trace = pi.trace_stop()
+    data = pi.chain()
+    rep.save("trace.txt", trace)
+    rep.save("chain.bin", data)
+    recs, warns, _ = cpchain.verify_export(data)
+    samples, marks = parse_trace(trace.splitlines())
+
+    rep("M5 blocker switch on the rig, %s; chain %d records, verifies" % (time.strftime("%Y-%m-%d %H:%M:%S"), len(recs)))
+    rep("Latency = BLOCKER_SUSPECT time - first trace sample at A's final count (Pi clock).")
+    rep("%-6s %-10s %-14s %-11s %-12s %-12s %s" % ("trial", "seq", "latency s", "A tick ms", "B ticks", "mm (record)", "result"))
+    res = m5_trials(recs, samples, marks, a.trials)
+    for r in res:
+        rep("%-6d %-10s %-14s %-11s %-12s %-12s %s" % (
+            r["trial"], r.get("seq", "-"),
+            "%.3f" % r["latency_s"] if "latency_s" in r else "-",
+            "%.1f" % r["a_period_ms"] if r.get("a_period_ms") else "-",
+            r.get("b_ticks", "-"), r.get("mm_not_counted", "-"),
+            "PASS" if r["ok"] else "FAIL: " + r.get("why", "")))
+    lat = [r["latency_s"] for r in res if "latency_s" in r]
+    if lat:
+        per = max((r["a_period_ms"] or 0) for r in res)
+        rep("Latency from A's last tick: %.3f to %.3f s. From the flip itself: up to that, and at most "
+            "one A tick (%.1f ms here) + 15 ms less." % (min(lat), max(lat), per))
+    nm = m5_normal(recs, samples, marks)
+    if not nm:
+        rep("Normal running: no start/end marks in the trace -> FAIL")
+    else:
+        rep("Normal running: %.0f s, A %d ticks, B %d ticks; alarms: %s -> %s" % (
+            nm["secs"], nm["ticks_a"], nm["ticks_b"], nm["alarms"] or "none",
+            "PASS" if nm["ok"] else "FAIL" + (" (wheel not turning)" if not nm["ticks_b"] else "")))
+    passed = sum(r["ok"] for r in res)
+    ok = passed == a.trials and nm and nm["ok"]
+    rep("M5: %d/%d trials within %.1f s; %s" % (passed, a.trials, LATENCY_LIMIT_S, "PASSED" if ok else "FAILED"))
+    for w in warns:
+        rep("note: " + w)
+    rep.close()
+    return 0 if ok else 1
+
+
+# ---- M7 ---------------------------------------------------------------------------------
+
+def watch_until_down(pi, poll_s):
+    """Poll status until the link drops; returns (last status, speed m/s from the last 5 s)."""
+    p = subprocess.Popen(["ssh"] + SSH_OPTS + [pi.host, "while :; do cat /dev/odo/status; sleep %g; done" % poll_s],
+                         stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+    hist = []
+    for line in p.stdout:
+        try:
+            s = json.loads(line)
+        except ValueError:
+            continue
+        hist.append((time.time(), s))
+        hist = hist[-200:]
+        print("\r    seq %s  %.3f km  (pull the power now)  " % (s.get("seq"), s.get("km", 0)), end="", flush=True)
+    p.wait()
+    print()
+    if not hist:
+        return None, 0.0
+    t1, last = hist[-1]
+    old = [h for h in hist if h[0] <= t1 - 5] or hist[:1]
+    t0, s0 = old[-1]
+    speed = (status_mm(last) - status_mm(s0)) / 1000.0 / (t1 - t0) if t1 > t0 else 0.0
+    return last, speed
+
+
+def m7(pi, a):
+    rep = Report("m7")
+    if not pi.status():
+        sys.exit("no /dev/odo/status: start the stack first (cp-run.sh start)")
+    recs, _, _ = cpchain.verify_export(pi.chain())
+    rep("M7 power pulls, %s; chain at start %d records" % (time.strftime("%Y-%m-%d %H:%M:%S"), len(recs)))
+    rep("%-6s %-9s %-9s %-11s %-10s %-11s %-9s %s" % ("pull", "reported", "durable", "POWERLOSS", "loss m",
+                                                       "allowed m", "speed", "result"))
+    oks = 0
+    for i in range(1, a.trials + 1):
+        before = sum(1 for x in recs if x["name"] == "POWERLOSS")
+        print("\nPull %d/%d: wheel spinning; pull the Pi's USB-C power while the counter runs." % (i, a.trials))
+        last, speed = watch_until_down(pi, a.poll)
+        ask("Power is off. Plug it back in")
+        t = time.time()
+        while not pi.up():
+            if time.time() - t > 300:
+                sys.exit("the Pi did not come back within 300 s")
+            time.sleep(3)
+        pi.run("sudo -n sh -c 'UPLINK_INTERVAL=10 sh %s/cp-run.sh start %s >/tmp/cp-start.log 2>&1 </dev/null &'"
+               % (CP, a.registry))
+        while not pi.status():
+            time.sleep(1)
+        data = pi.chain()
+        rep.save("chain-after-pull-%d.bin" % i, data)
+        try:
+            recs, _, _ = cpchain.verify_export(data)
+        except cpchain.ChainError as e:
+            rep("%-6d chain does NOT verify: %s -> FAIL" % (i, e))
+            continue
+        r = m7_check(recs, last, before, speed, a.poll) if last else {"ok": False, "why": "no status before the pull"}
+        oks += r["ok"]
+        rep("%-6d %-9s %-9s %-11s %-10s %-11s %-9s %s" % (
+            i, r.get("reported_seq", "-"), r.get("durable_seq", "-"), r.get("powerloss_seq", "-"),
+            "%.3f" % r["loss_m"] if "loss_m" in r else "-", "%.3f" % r["allowed_m"] if "allowed_m" in r else "-",
+            "%.2f" % speed, "PASS (verifies)" if r["ok"] else "FAIL: " + r.get("why", "")))
+        print("    back up %.0f s after power returned" % (time.time() - t))
+    rep("Allowed loss = one checkpoint interval (min of %g m and %g s at the speed) + the status poll (%g s)."
+        % (CKPT_M, CKPT_S, a.poll))
+    rep("M7: %d/%d pulls passed; %s" % (oks, a.trials, "PASSED" if oks == a.trials else "FAILED"))
+    rep.close()
+    return 0 if oks == a.trials else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--host", default=os.environ.get("CP_HOST", "qnxuser@qnxpi.local"))
+    sub = ap.add_subparsers(dest="test", required=True)
+    p1 = sub.add_parser("m1")
+    p1.add_argument("part", choices=["magnet", "pico"])
+    p5 = sub.add_parser("m5")
+    p5.add_argument("--trials", type=int, default=10)
+    p5.add_argument("--normal-min", type=int, default=10)
+    p5.add_argument("--hold", type=int, default=5, help="seconds the switch stays open")
+    p5.add_argument("--settle", type=int, default=5, help="seconds after closing before the next trial")
+    p7 = sub.add_parser("m7")
+    p7.add_argument("--trials", type=int, default=10)
+    p7.add_argument("--registry", default="192.168.2.1")
+    p7.add_argument("--poll", type=float, default=0.2)
+    a = ap.parse_args(argv)
+    pi = Pi(a.host)
+    return {"m1": m1, "m5": m5, "m7": m7}[a.test](pi, a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
