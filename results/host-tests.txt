@@ -1,5 +1,9 @@
-# Host test run, 2026-12-06 14:52 CST, commit 40d0321, macOS. `make host-test`, output verbatim.
+# Host test run, 2026-12-06 16:53 CST, commit 8632b6c, macOS. `make host-test`, output verbatim.
 
+cc -O2 -g -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -Iinclude -Ithird_party/monocypher -Wno-unused-parameter -o build/host/test_chain host/test_chain.c src/cp_record.c src/cp_chain.c third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
+cc -O2 -g -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -Iinclude -Ithird_party/monocypher -o build/host/test_tick host/test_tick.c
+cc -O2 -g -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -Iinclude -Ithird_party/monocypher -Wno-unused-parameter -o build/host/test_notary host/test_notary.c src/cp_notary.c src/cp_ratio.c src/cp_record.c src/cp_chain.c third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c -lm
+cc -O2 -g -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -Iinclude -Ithird_party/monocypher -o build/host/odo-uplink src/odo_uplink.c src/cp_record.c third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
 ./build/host/test_tick
 Simulated counts of 20000 pulses (50% duty). Jitter = worst wake-up lateness.
 
@@ -7,15 +11,23 @@ sample / deb   jitter       500Hz    1000Hz    1250Hz    1500Hz    2000Hz    250
  200us / 2      0us        exact     exact     exact    -13333    -19999    -20000    -20000
  200us / 2     20us        exact     exact     exact    -13333    -18606    -20000    -19526
  200us / 2     50us        exact     exact     exact    -13333    -17627    -20000    -18543
+ 200us / 2    100us        exact     exact     exact    -13334    -17516    -17001    -18300
+ 200us / 2    320us        exact     -3089     -9414    -13626    -16314    -16891    -17234
  100us / 2      0us        exact     exact     exact     exact     exact     exact    -13333
- 100us / 2     20us        exact     exact     exact     exact     exact     -5790    -13333
- 100us / 2     50us        exact     exact     exact     exact     exact    -10057    -13333
+ 100us / 2     20us        exact     exact     exact     exact     exact     exact    -13333
+ 100us / 2     50us        exact     exact     exact     exact     exact     -5711    -13333
+ 100us / 2    100us        exact     exact     exact     exact     -1200     -9742    -13362
+ 100us / 2    320us        exact     exact      -616     -3579     -9687    -12883    -14525
  100us / 1      0us        exact     exact     exact     exact     exact     exact     exact
  100us / 1     20us        exact     exact     exact     exact     exact     exact     exact
  100us / 1     50us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1    100us        exact     exact     exact     exact     exact     exact      -358
+ 100us / 1    320us        +6459     +6308     +6691     +6567     +3864       -24     -3438
   50us / 2      0us        exact     exact     exact     exact     exact     exact     exact
   50us / 2     20us        exact     exact     exact     exact     exact     exact     exact
   50us / 2     50us        exact     exact     exact     exact     exact     exact     exact
+  50us / 2    100us        exact     exact     exact     exact     exact     exact      -439
+  50us / 2    320us        +1072     +1088     +1014      +777     -1955     -6007     -8850
 
 tick simulation OK
 ./build/host/test_chain
@@ -31,7 +43,7 @@ scaled 9/10: detected 2.2 s after onset, window ratio 0.909; episode 24200 mm no
 scaled 8/10: detected 2.2 s after onset, window ratio 0.823; episode 48400 mm not counted (truth 48400)
 scaled 6/10: detected 2.2 s after onset, window ratio 0.656; episode 96750 mm not counted (truth 96750)
 model: fixed tolerance 0.95-1.05 (no trained model)
-21411 checks, 0 failures
+21413 checks, 0 failures
 rm -rf build/host/notary-demo && ./build/host/test_notary mkdemo build/host/notary-demo build/host/notary-demo.bin
 notary demo: 36 records, 0.679 km -> build/host/notary-demo.bin
 .venv/bin/python tools/cp-verify.py build/host/notary-demo.bin build/host/notary-demo/key.pub --no-colour
@@ -63,7 +75,7 @@ format v2, records 36, boots 3, odometer 0.679 km
 device 50919236885f866dc87b144f46db95ad
 witness B is 64.8 m ahead of the odometer
 events: ANCHORED 1, BLOCKER_CLEAR 2, BLOCKER_SUSPECT 2, BOOT 1, CONFIG 1, COUNTER_RESET 1, GAP 3, GENESIS 1, POWERLOSS 1, RESUME 3, SCALED_FEED 1, SCALED_FEED_CLEAR 1, SENSOR_MISMATCH 1, SHUTDOWN 2, TAMPER_ATTEMPT 1
-key 36bb:8093:98f5:408f:b833:0859:8704:f4f5
+key af5d:e318:5b13:5dc4:7e62:94a5:5710:7552
 CHAIN OK: 36 records, every link and signature verified
 rm -rf build/host/demo && ./build/host/test_chain mkdemo build/host/demo build/host/demo.bin
 mkdemo: 30 records -> build/host/demo.bin (public key build/host/demo/key.pub)
@@ -84,7 +96,7 @@ format v2, records 30, boots 3, odometer 1.850 km
 device 50919236885f866dc87b144f46db95ad
 witness B is 304.0 m ahead of the odometer
 events: BLOCKER_CLEAR 1, BLOCKER_SUSPECT 1, BOOT 1, GAP 1, GENESIS 1, POWERLOSS 1, RESUME 1, SHUTDOWN 1, TAMPER_ATTEMPT 1
-key 3826:f97b:4d62:f78b:d3ae:a3d3:68d1:d985
+key b076:51e8:d678:5008:cc71:fede:3a45:8ebd
 CHAIN OK: 30 records, every link and signature verified
 ! .venv/bin/python tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --tamper-demo --no-colour
 tamper demo: flipped the low bit of dist_mm in record 15 (file offset 2968)
@@ -101,6 +113,47 @@ test_stale_is_reported (test_certificate.CertificateTests.test_stale_is_reported
 test_tampered (test_certificate.CertificateTests.test_tampered) ... ok
 test_truncated_export (test_certificate.CertificateTests.test_truncated_export) ... ok
 test_unknown_key (test_certificate.CertificateTests.test_unknown_key) ... ok
+test_anchor_and_restart (test_dash.Events.test_anchor_and_restart) ... ok
+test_anchor_with_other_events (test_dash.Events.test_anchor_with_other_events) ... ok
+test_blocker_on_and_off (test_dash.Events.test_blocker_on_and_off) ... ok
+test_first_status_noted (test_dash.Events.test_first_status_noted) ... ok
+test_link_noted_once_per_change (test_dash.Events.test_link_noted_once_per_change) ... ok
+test_log_is_bounded (test_dash.Events.test_log_is_bounded) ... ok
+test_notary_down_then_up (test_dash.Events.test_notary_down_then_up) ... ok
+test_rates (test_dash.Events.test_rates) ... ok
+test_several_events_between_polls (test_dash.Events.test_several_events_between_polls) ... ok
+test_frame_shows_status (test_dash.Frame.test_frame_shows_status) ... ok
+test_frame_without_data (test_dash.Frame.test_frame_without_data) ... ok
+test_no_ratio_yet (test_dash.Frame.test_no_ratio_yet) ... ok
+test_once_with_replay (test_dash.Frame.test_once_with_replay) ... ok
+test_blocker_and_scaled_are_amber (test_dash.Levels.test_blocker_and_scaled_are_amber) ... ok
+test_clean_is_ok (test_dash.Levels.test_clean_is_ok) ... ok
+test_gap_and_missed_are_amber (test_dash.Levels.test_gap_and_missed_are_amber) ... ok
+test_older_notary_without_counter (test_dash.Levels.test_older_notary_without_counter) ... ok
+test_parse (test_dash.Levels.test_parse) ... ok
+test_stale_or_missing_is_amber (test_dash.Levels.test_stale_or_missing_is_amber) ... ok
+test_tamper_is_red_and_outranks_blocker (test_dash.Levels.test_tamper_is_red_and_outranks_blocker) ... ok
+test_tamper_stays_red_after_later_events (test_dash.Levels.test_tamper_stays_red_after_later_events) ... ok
+test_accepts_grounded_text (test_explain.CheckerTests.test_accepts_grounded_text) ... ok
+test_empty (test_explain.CheckerTests.test_empty) ... ok
+test_other_verdict_word (test_explain.CheckerTests.test_other_verdict_word) ... ok
+test_required_fact_dropped (test_explain.CheckerTests.test_required_fact_dropped) ... ok
+test_seq_not_in_facts (test_explain.CheckerTests.test_seq_not_in_facts) ... ok
+test_spelled_out_number (test_explain.CheckerTests.test_spelled_out_number) ... ok
+test_true_number_cited_to_the_wrong_record (test_explain.CheckerTests.test_true_number_cited_to_the_wrong_record) ... ok
+test_uncited_sentence (test_explain.CheckerTests.test_uncited_sentence) ... ok
+test_wrong_language (test_explain.CheckerTests.test_wrong_language) ... ok
+test_wrong_number (test_explain.CheckerTests.test_wrong_number) ... ok
+test_certificate_label_for_model_text (test_explain.ExplainTests.test_certificate_label_for_model_text) ... ok
+test_good_output_is_used (test_explain.ExplainTests.test_good_output_is_used) ... ok
+test_injected_wrong_output_falls_back_and_both_are_logged (test_explain.ExplainTests.test_injected_wrong_output_falls_back_and_both_are_logged) ... ok
+test_model_failure_falls_back (test_explain.ExplainTests.test_model_failure_falls_back) ... ok
+test_prompt_holds_only_facts (test_explain.ExplainTests.test_prompt_holds_only_facts) ... ok
+test_verdict_never_comes_from_the_model (test_explain.ExplainTests.test_verdict_never_comes_from_the_model) ... ok
+test_scenarios (test_explain.RealModelTests.test_scenarios) ... skipped 'set CP_TEST_MODEL=1 to run the local model'
+test_template_content (test_explain.TemplateTests.test_template_content) ... ok
+test_template_passes_its_own_checker_in_every_language (test_explain.TemplateTests.test_template_passes_its_own_checker_in_every_language) ... ok
+test_verdicts (test_explain.TemplateTests.test_verdicts) ... ok
 test_chain_rule_checked_after_anchor (test_registry.RegistryTests.test_chain_rule_checked_after_anchor) ... ok
 test_enroll_trust_on_first (test_registry.RegistryTests.test_enroll_trust_on_first) ... ok
 test_enroll_v1_refused (test_registry.RegistryTests.test_enroll_v1_refused) ... ok
@@ -119,6 +172,11 @@ Card image taken at seq 9, car drives to seq 29 and uploads, image is restored. 
 test_stale (test_registry.RegistryTests.test_stale) ... ok
 test_tcp_round_trip (test_registry.RegistryTests.test_tcp_round_trip) ... ok
 test_unknown_key (test_registry.RegistryTests.test_unknown_key) ... ok
+test_displacements_measured_and_merged (test_trace_summary.Summary.test_displacements_measured_and_merged) ... ok
+test_no_data_for_the_cpu (test_trace_summary.Summary.test_no_data_for_the_cpu) ... ok
+test_other_cpus_do_not_count (test_trace_summary.Summary.test_other_cpus_do_not_count) ... ok
+test_rejects_non_trace (test_trace_summary.Summary.test_rejects_non_trace) ... ok
+test_sampler_missing (test_trace_summary.Summary.test_sampler_missing) ... ok
 test_continue_rollback_fork_and_outage (test_uplink.UplinkTests.test_continue_rollback_fork_and_outage) ... ok
 test_not_enrolled (test_uplink.UplinkTests.test_not_enrolled) ... ok
 test_anchored_rules (test_verify.VerifyTests.test_anchored_rules) ... ok
@@ -146,6 +204,6 @@ test_v1_still_explained (test_verify.VerifyTests.test_v1_still_explained) ... ok
 test_wrong_key (test_verify.VerifyTests.test_wrong_key) ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 3.040s
+Ran 96 tests in 3.462s
 
-OK
+OK (skipped=1)
