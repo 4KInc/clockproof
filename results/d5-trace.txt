@@ -1,0 +1,223 @@
+# D5: kernel event traces of the running stack under full load, Pi 5, QNX 8.0.0, 2026-12-06.
+# tracelogger on the Pi (scripts/target/cp-trace.sh); traceprinter from the SDP on the Mac;
+# tools/cp-trace-summary.py on traceprinter's text. Full stack running: sampler (core 3, FIFO 60,
+# busy-polling), notary (core 2), uplink; odo-load on cores 0-2 (1 MiB per core). Output verbatim;
+# the full per-process thread tables and the .kev/.txt traces are kept out of the repo (build/trace/).
+
+############ Run 1: tracelogger at its default priority never finishes
+# D5 kernel trace: 5 s, full load on cores 0-2 (1 MiB per core), QNX 8.0.0, Sun Dec  6 22:18:49 UTC 2026
+$ pidin (Clockproof threads: pid tid name cpu-mask priority/policy user)
+     pid tid name                STATE                 uid
+20930602   1 odo-sampler         RUNNING              2103
+20963374   1 odo-notary          RECEIVE              2101
+20963374   2 odo-notary          SIGWAITINFO          2101
+20963374   3 odo-notary          NANOSLEEP            2101
+20996145   1 odo-uplink          NANOSLEEP            2102
+21123125   1 pidin               REPLY                   0
+$ tracelogger -s 5 -b 2048 -k 64 -f /data/home/qnxuser/cp-trace.kev
+(the script stopped here: tracelogger did not exit)
+
+$ sudo pidin -p <tracelogger>            (22:21, three minutes after a 5 s trace)
+     pid tid name                         prio STATE          Blocked
+21168182   1 usr/bin/tracelogger           10r JOIN           6
+21168182   2 usr/bin/tracelogger           10r SIGWAITINFO
+21168182   6 usr/bin/tracelogger           10r READY
+$ sudo pidin -p <tracelogger> rmasks ; sudo pidin -p <odo-sampler> rmasks   (condensed to one line each)
+21168182   6 usr/bin/tracelogger           Runmask : 0x00000008
+20930602   1 a/opt/clockproof/odo-sampler  Runmask : 0x00000008
+$ sudo slay -f -s SIGKILL tracelogger    -> still present one second later (thread 6 READY)
+
+From the trace file it had written (traceprinter): thread 6 pins itself to core 3 at the start,
+  KER_CALL :THREAD_CTL/52  cmd:0x00000004 data_p:0x0000000000000008   (pid 21168182 tid 6)
+and the file holds no events at all from CPU 3:
+Covered: 4.961 s, 163045 events
+Events per CPU: CPU 0: 85138, CPU 1: 34965, CPU 2: 42942
+INT_DELIVER per CPU: CPU 0: 3981, CPU 1: 1955, CPU 2: 2305
+No thread switches recorded on CPU 3: the trace has no data for it
+
+Finding: tracelogger runs one buffer-draining thread per CPU. The one on core 3 (priority 10)
+never gets the CPU from the busy-polling sampler (FIFO 60), so tracelogger can neither finish
+nor be killed. Any lower-priority thread that pins itself to core 3 is starved the same way.
+Other threads pinned to core 3 alone (sudo pidin rmasks): only procnto's idle thread (priority 0)
+and its interrupt threads clock_cpu_3 / ipi_cpu_3 (254i / 255i), which pre-empt the sampler.
+
+Freed by raising the two threads above the sampler: slay -f -P 61 -T 6 tracelogger, then -T 1
+(thread 1 had moved to runmask 0x8 to finish). The script then completed:
+$ odo-ticks -d (sampler counters over the trace window and the trace itself)
+ticks_a=0 ticks_b=0 cycles=2459450 missed=0 seconds=245.945 (expected cycles 2459450 at 100 us)
+lateness vs due time: p99<2 p99.9<3 max >=500 us (1 us buckets; samples 2459471)
+gap between samples : p99<101 p99.9<101 max >=1000 us (1 us buckets; samples 2459471)
+sampler since start: late_max 2066963 ns, gap_max 2157315 ns
+-rw-r--r--  1 root root 2883704 2026-12-06 22:18 /data/home/qnxuser/cp-trace.kev
+That odo-ticks window spans 245.9 s, including both priority raises; its worst sample was
+>= 500 us late (2,066,963 ns per the sampler's own counter, which runs from its start just
+before this window) with a 2,157,315 ns gap. No sample
+was missed (backlog limit 20). The timing points to the priority-61 tracelogger threads running
+on core 3 while they finished, but the counters carry no timestamps, so that is not proven.
+
+############ Run 2: tracelogger at priority 61 (above the sampler), 5 s
+# D5 kernel trace: 5 s, full load on cores 0-2 (1 MiB per core), tracelogger at priority 61, QNX 8.0.0, Sun Dec  6 22:24:15 UTC 2026
+$ pidin (Clockproof threads)
+     pid tid name               prio
+20930602   1 odo-sampler         60f
+20963374   1 odo-notary          10f
+20963374   2 odo-notary          40f
+20963374   3 odo-notary          40f
+20996145   1 odo-uplink          10r
+23130156   1 pidin               10r
+$ on -p 61r tracelogger -s 5 -b 2048 -k 64 -f /data/home/qnxuser/cp-trace.kev
+$ pidin (tracelogger threads, priority and run mask)
+     pid tid name                         prio STATE          Blocked                     
+23175216   1 usr/bin/tracelogger           61r RECEIVE        1                           
+23175216   2 usr/bin/tracelogger           61r SIGWAITINFO                                
+23175216   3 usr/bin/tracelogger           61r TRACEBUFFER                                
+23175216   4 usr/bin/tracelogger           61r TRACEBUFFER                                
+23175216   5 usr/bin/tracelogger           61r TRACEBUFFER                                
+23175216   6 usr/bin/tracelogger           61r TRACEBUFFER                                
+23175216   1 usr/bin/tracelogger          
+	Runmask     : 0x0000000f
+23175216   2 usr/bin/tracelogger          
+	Runmask     : 0x0000000f
+23175216   3 usr/bin/tracelogger          
+	Runmask     : 0x00000001
+23175216   4 usr/bin/tracelogger          
+	Runmask     : 0x00000002
+23175216   5 usr/bin/tracelogger          
+	Runmask     : 0x00000004
+23175216   6 usr/bin/tracelogger          
+	Runmask     : 0x00000008
+ticks_a=0 ticks_b=0 cycles=58850 missed=0 seconds=5.885 (expected cycles 58850 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max >=500 us (1 us buckets; samples 58851)
+gap between samples : p99<102 p99.9<104 max >=1000 us (1 us buckets; samples 58851)
+sampler since start: late_max 2066963 ns, gap_max 2157315 ns
+(odo-ticks window: from just before tracelogger started until it exited, 4 s)
+-rw-r--r--  1 root root 5806616 2026-12-06 22:24 /data/home/qnxuser/cp-trace.kev
+
+$ tools/cp-trace-summary.py run2.txt --top 6 (CPU 3 part)
+Trace: Sun Dec  6 22:24:18 2026, RaspberryPi5, 4 CPUs, 54000000 cycles/s
+tracelogger: tracelogger -s 5 -b 2048 -k 64 -f /data/home/qnxuser/cp-trace.kev
+Covered: 5.000 s, 313473 events
+Events per CPU: CPU 0: 127114, CPU 1: 97471, CPU 2: 88255, CPU 3: 633
+INT_DELIVER per CPU: CPU 0: 4303, CPU 1: 2174, CPU 2: 2504, CPU 3: 52
+CPU 3: who held it (150 switches)
+   99.97 %   4998099.7 us  odo-sampler 20930602/1
+    0.01 %       562.3 us  procnto-smp-instr 1/12 (clock_cpu_3)
+    0.01 %       457.7 us  drm-rpi5 667675/38 (card1-crtc0)
+    0.01 %       326.4 us  drm-rpi5 667675/40 (card1-crtc2)
+    0.00 %       187.3 us  drm-rpi5 667675/41 (card1-crtc3)
+    0.00 %        56.5 us  tracelogger 23175216/6
+
+CPU 3 and odo-sampler (pid 20930602): the sampler held CPU 3 for 99.968 % of the trace
+Displaced 55 times, 1603.0 us in total, longest 62.2 us
+Displacement lengths: median 36.1 us, longest 62.2 us; over 100 us: 0
+By thread (count, total, longest single run):
+    52       562.3 us      20.4 us  procnto-smp-instr 1/12 (clock_cpu_3)
+    17       457.7 us      33.1 us  drm-rpi5 667675/38 (card1-crtc0)
+    14       326.4 us      30.7 us  drm-rpi5 667675/40 (card1-crtc2)
+     6       187.3 us      37.7 us  drm-rpi5 667675/41 (card1-crtc3)
+     3        56.5 us      30.0 us  tracelogger 23175216/6
+     4        12.8 us       5.6 us  procnto-smp-instr 1/8 (ipi_cpu_3)
+Longest displacements (start from the first event, length, threads):
+  + 0.004640 s      62.2 us  procnto-smp-instr 1/12 (clock_cpu_3) 10.3 us, drm-rpi5 667675/40 (card1-crtc2) 21.2 us, drm-rpi5 667675/40 (card1-crtc2) 30.7 us
+  + 0.088639 s      49.5 us  procnto-smp-instr 1/12 (clock_cpu_3) 16.6 us, drm-rpi5 667675/41 (card1-crtc3) 32.9 us
+  + 0.009635 s      49.3 us  procnto-smp-instr 1/12 (clock_cpu_3) 20.4 us, drm-rpi5 667675/40 (card1-crtc2) 28.9 us
+  + 0.000012 s      48.9 us  procnto-smp-instr 1/8 (ipi_cpu_3) 5.6 us, tracelogger 23175216/6 10.9 us, procnto-smp-instr 1/8 (ipi_cpu_3) 2.3 us, tracelogger 23175216/6 30.0 us
+  + 0.083639 s      47.6 us  procnto-smp-instr 1/12 (clock_cpu_3) 13.2 us, drm-rpi5 667675/41 (card1-crtc3) 34.3 us
+  + 0.108640 s      47.3 us  procnto-smp-instr 1/12 (clock_cpu_3) 14.2 us, drm-rpi5 667675/38 (card1-crtc0) 33.1 us
+
+The odo-ticks window was 5.885 s; the trace covers 5.000 s of it, and inside the trace nothing
+displaced the sampler for more than 62.2 us (no thread switch and no interrupt on core 3 longer
+than that). The >= 500 us sample most likely fell in the 0.885 s outside the trace, while
+tracelogger was starting or stopping. Not reproduced in run 3, whose odo-ticks windows include
+both. (The "4 s" in the script's note above is its loop count; odo-ticks' own 5.885 s is right.)
+Core-3 events stop after +0.2 s until TRACE_STOP at +5.0 s, in one partly filled buffer
+(633 events) ending with BUFFER_END: core 3 ran only the sampler, with no interrupts, for 4.8 s.
+The early displacements are drm-rpi5 (the display driver; threads at priority 140r) and the
+core's clock interrupt thread.
+
+############ Run 3: tracelogger at priority 61, 10 s, with an inner window
+# D5 kernel trace: 10 s, full load on cores 0-2 (1 MiB per core), tracelogger at priority 61, QNX 8.0.0, Sun Dec  6 22:26:12 UTC 2026
+$ pidin (Clockproof threads)
+     pid tid name               prio
+20930602   1 odo-sampler         60f
+20963374   1 odo-notary          10f
+20963374   2 odo-notary          40f
+20963374   3 odo-notary          40f
+20996145   1 odo-uplink          10r
+24018988   1 pidin               10r
+$ on -p 61r tracelogger -s 10 -b 2048 -k 64 -f /data/home/qnxuser/cp-trace.kev
+$ pidin (tracelogger threads, priority and run mask)
+     pid tid name                         prio STATE          Blocked                     
+24064048   1 usr/bin/tracelogger           61r RECEIVE        1                           
+24064048   2 usr/bin/tracelogger           61r SIGWAITINFO                                
+24064048   3 usr/bin/tracelogger           61r TRACEBUFFER                                
+24064048   4 usr/bin/tracelogger           61r TRACEBUFFER                                
+24064048   5 usr/bin/tracelogger           61r TRACEBUFFER                                
+24064048   6 usr/bin/tracelogger           61r TRACEBUFFER                                
+	Runmask     : 0x0000000f
+	Runmask     : 0x0000000f
+	Runmask     : 0x00000001
+	Runmask     : 0x00000002
+	Runmask     : 0x00000004
+	Runmask     : 0x00000008
+$ odo-ticks -d (inner window: from 1 s after tracelogger started to 1 s before it stops)
+ticks_a=0 ticks_b=0 cycles=82150 missed=0 seconds=8.215 (expected cycles 82150 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <8 us (1 us buckets; samples 82131)
+gap between samples : p99<102 p99.9<104 max <106 us (1 us buckets; samples 82130)
+sampler since start: late_max 2066963 ns, gap_max 2157315 ns
+$ odo-ticks -d (outer window: from just before tracelogger started until it exited, about 10 s)
+ticks_a=0 ticks_b=0 cycles=106350 missed=0 seconds=10.635 (expected cycles 106350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <11 us (1 us buckets; samples 106309)
+gap between samples : p99<102 p99.9<104 max <109 us (1 us buckets; samples 106309)
+sampler since start: late_max 2066963 ns, gap_max 2157315 ns
+-rw-r--r--  1 root root 10322937 2026-12-06 22:26 /data/home/qnxuser/cp-trace.kev
+
+$ tools/cp-trace-summary.py run3.txt --top 6
+Trace: Sun Dec  6 22:26:15 2026, RaspberryPi5, 4 CPUs, 54000000 cycles/s
+tracelogger: tracelogger -s 10 -b 2048 -k 64 -f /data/home/qnxuser/cp-trace.kev
+Covered: 10.000 s, 561686 events
+Events per CPU: CPU 0: 232724, CPU 1: 139656, CPU 2: 189274, CPU 3: 32
+INT_DELIVER per CPU: CPU 0: 8267, CPU 1: 4354, CPU 2: 5364, CPU 3: 1
+
+CPU 0: who held it (33662 switches)
+   90.80 %   9079541.3 us  odo-load 24035372/2
+    0.93 %     93343.8 us  procnto-smp-instr 1/25 (proc_pool_thread)
+    0.76 %     75581.4 us  drm-rpi5 667675/12 (irq_thread)
+    0.64 %     64133.6 us  procnto-smp-instr 1/9 (clock_cpu_0)
+    0.64 %     63680.3 us  drm-rpi5 667675/42 (dev-thread)
+    0.60 %     59745.5 us  screen 704540/3 (drm-vblank-thread)
+
+CPU 1: who held it (17976 switches)
+   95.63 %   9563249.2 us  odo-load 24035372/3
+    0.71 %     70793.7 us  procnto-smp-instr 1/25 (proc_pool_thread)
+    0.44 %     43544.9 us  procnto-smp-instr 1/27 (proc_pool_thread)
+    0.40 %     39583.3 us  procnto-smp-instr 1/10 (clock_cpu_1)
+    0.22 %     21908.1 us  devb-sdmmc-bcm2712 28677/15 (fsys_resmgr)
+    0.18 %     18482.1 us  drm-rpi5 667675/39 (card1-crtc1)
+
+CPU 2: who held it (22408 switches)
+   94.09 %   9409296.2 us  odo-load 24035372/4
+    1.07 %    107039.1 us  procnto-smp-instr 1/25 (proc_pool_thread)
+    0.62 %     62283.2 us  procnto-smp-instr 1/27 (proc_pool_thread)
+    0.53 %     53270.9 us  procnto-smp-instr 1/11 (clock_cpu_2)
+    0.30 %     29732.3 us  devb-sdmmc-bcm2712 28677/15 (fsys_resmgr)
+    0.23 %     23172.4 us  devb-sdmmc-bcm2712 28677/13 (fsys_resmgr)
+
+CPU 3: who held it (9 switches)
+  100.00 %   9999957.3 us  odo-sampler 20930602/1
+    0.00 %        38.6 us  tracelogger 24064048/6
+    0.00 %        10.6 us  procnto-smp-instr 1/8 (ipi_cpu_3)
+    0.00 %         6.2 us  procnto-smp-instr 1/12 (clock_cpu_3)
+
+CPU 3 and odo-sampler (pid 20930602): the sampler held CPU 3 for 99.999 % of the trace
+Displaced 4 times, 55.4 us in total, longest 37.9 us
+Displacement lengths: median 9.3 us, longest 37.9 us; over 100 us: 0
+By thread (count, total, longest single run):
+     2        38.6 us      30.7 us  tracelogger 24064048/6
+     3        10.6 us       7.2 us  procnto-smp-instr 1/8 (ipi_cpu_3)
+     1         6.2 us       6.2 us  procnto-smp-instr 1/12 (clock_cpu_3)
+Longest displacements (start from the first event, length, threads):
+  + 0.000016 s      37.9 us  procnto-smp-instr 1/8 (ipi_cpu_3) 7.2 us, tracelogger 24064048/6 30.7 us
+  + 0.000983 s       9.3 us  procnto-smp-instr 1/8 (ipi_cpu_3) 1.3 us, tracelogger 24064048/6 7.9 us
+  + 0.004004 s       6.2 us  procnto-smp-instr 1/12 (clock_cpu_3) 6.2 us
+  +10.000027 s       2.1 us  procnto-smp-instr 1/8 (ipi_cpu_3) 2.1 us

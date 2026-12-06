@@ -63,6 +63,7 @@ yet measured says so.
 | Detection rules (simulated wheel, host) | blocker: suspect 2.1 s after A stopped, 80,400 mm not counted vs 80,450 mm truth. Scaled feed 9/10, 8/10, 6/10: detected 2.2 s after onset, metres not counted equal to truth | [`host-tests.txt`](results/host-tests.txt) |
 | 1,000,000 pulses under full CPU load (M2) | **not measured yet** (needs the Pico) | |
 | The sampler keeps time under full load | 60 s per run, full load on cores 0-2, no samples lost. Busy-polling (the default): worst lateness < 25 µs, worst gap between samples < 123 µs. The high-resolution timer it replaced: < 316 µs late, gaps < 399 µs, which in simulation loses ticks at the M2 rate | [`d1-sampler-timing.txt`](results/d1-sampler-timing.txt) |
+| Core 3 belongs to the sampler | Kernel trace (`tracelogger`), 10 s with the full stack running and full load on cores 0-2: the sampler held core 3 for 99.999 % of the time; 4 displacements, 55.4 µs in total, the longest 37.9 µs, all from the trace starting and stopping and one clock interrupt; 1 interrupt delivered to core 3 | [`d5-trace.txt`](results/d5-trace.txt) |
 | Blocker switch on the real wheel (M5) | **not measured yet** | |
 | Both feeds cut, IMU rule (M6) | **not measured yet** | |
 | Power pull mid-spin (M7) | **not measured yet**; filesystem settings logged | [`d4-mounts.txt`](results/d4-mounts.txt) |
@@ -121,6 +122,14 @@ other. The registry's receive time appears in `ANCHORED` records.
 | `odo-notary` ([`src/odo_notary.c`](src/odo_notary.c), [`src/cp_notary.c`](src/cp_notary.c)) | `cpnotary` (2101) | Applies the rules every 100 ms, signs records, serves `/dev/odo/{km,status,chain}`, refuses and signs writes | Resource manager (`resmgr_attach`, iofunc handlers), `procmgr_ability` deny-and-lock, `devctl` with caller credentials, absolute `clock_nanosleep` |
 | `odo-uplink` ([`src/odo_uplink.c`](src/odo_uplink.c)) | `cpuplink` (2102) | Sends new records to the registry; asks the notary to sign `ANCHORED` | Reads only `/dev/odo/chain`; the only caller the notary accepts `DCMD_ODO_ANCHOR` from |
 | `cp-registry.py`, `cp-certificate.py`, `cp-verify.py`, `cp-dash.py` ([`tools/`](tools/)) | Mac | Registry, buyer's certificate, independent verifier, live dashboard (reads `/dev/odo/status` over ssh; green, amber for blocker or scaled feed, red once a refused write is signed) | |
+
+Busy-polling makes core 3 the sampler's alone, at a price: a thread of lower priority
+that pins itself to core 3 never runs. `tracelogger` does exactly that (one buffer
+thread per CPU) and hung until it ran above the sampler's priority; higher-priority
+threads, such as the Pi image's display driver (`drm-rpi5`, priority 140), can still
+land on core 3 and displace the sampler for tens of microseconds
+([`d5-trace.txt`](results/d5-trace.txt)). A production image would keep every other
+thread off the sampler's core.
 
 Each record is appended to `/data/cp` and `fsync`ed. `/data` is a QNX6 Power-Safe filesystem; the SD
 block driver runs with `commit=low` ([`d4-mounts.txt`](results/d4-mounts.txt)). Whether every
