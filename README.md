@@ -62,10 +62,10 @@ yet measured says so.
 | A restored older copy is caught | anchor at seq 104; restored copy reported seq 83: `ROLLBACK`; it wrote on to seq 105: `FORK`. Both certificates say so | [`a5-rollback.txt`](results/a5-rollback.txt), [`rollback`](results/a5-certificate-rollback.html), [`fork`](results/a5-certificate-fork.html) |
 | Detection rules (simulated wheel, host) | blocker: suspect 2.1 s after A stopped, 80,400 mm not counted vs 80,450 mm truth. Scaled feed 9/10, 8/10, 6/10: detected 2.2 s after onset, metres not counted equal to truth | [`host-tests.txt`](results/host-tests.txt) |
 | 1,000,000 pulses under full CPU load (M2) | **not measured yet** (needs the Pico) | |
-| The sampler keeps time under full load | 60 s per run, full load on cores 0-2, no samples lost. Busy-polling (the default): worst lateness < 25 µs, worst gap between samples < 123 µs. The high-resolution timer it replaced: < 316 µs late, gaps < 399 µs, which in simulation loses ticks at the M2 rate | [`d1-sampler-timing.txt`](results/d1-sampler-timing.txt) |
+| The sampler keeps time under full load | 60 s per run, full load on cores 0-2, no samples lost. Busy-polling (the default): worst lateness < 25 µs, worst gap between samples < 123 µs. The high-resolution timer it replaced: < 316 µs late, gaps < 399 µs, which in simulation loses ticks at the M2 rate. Later, with the notary's IMU thread added (no sensor wired), five 30 s runs at 1 MiB per core: worst 8 to 47 µs, p99.9 < 6 µs, 0 lost; whether the thread causes the rare outliers is not settled | [`d1-sampler-timing.txt`](results/d1-sampler-timing.txt), [`m6-imu-prep.txt`](results/m6-imu-prep.txt) |
 | Core 3 belongs to the sampler | Kernel trace (`tracelogger`), 10 s with the full stack running and full load on cores 0-2: the sampler held core 3 for 99.999 % of the time; 4 displacements, 55.4 µs in total, the longest 37.9 µs, all from the trace starting and stopping and one clock interrupt; 1 interrupt delivered to core 3 | [`d5-trace.txt`](results/d5-trace.txt) |
 | Blocker switch on the real wheel (M5) | **not measured yet** | |
-| Both feeds cut, IMU rule (M6) | **not measured yet** | |
+| Both feeds cut, IMU rule (M6) | **not measured yet.** Ready for the sensor: driver, recorder, training and the notary's IMU thread are built; the training pipeline runs end to end on synthetic recordings (held-out 0.983, C and Python verdicts identical), which shows the plumbing, not the classifier | [`m6-imu-prep.txt`](results/m6-imu-prep.txt) |
 | Power pull mid-spin (M7) | **not measured yet**; filesystem settings logged | [`d4-mounts.txt`](results/d4-mounts.txt) |
 | Scaled feed on the real rig (M9) | **not measured yet** | |
 | Explanation grounded in the facts (Part F) | 6 runs on Pi and demo chains in 6 languages: 4 model texts passed the checker, 2 were rejected (a true number cited to the wrong record; numbers spelled out) and replaced by the template; 3.8-5.7 s each on an M1 Max | [`f-explain.txt`](results/f-explain.txt) |
@@ -119,7 +119,7 @@ other. The registry's receive time appears in `ANCHORED` records.
 | Component | Runs as | What it does | QNX features |
 |---|---|---|---|
 | `odo-sampler` ([`src/odo_sampler.c`](src/odo_sampler.c)) | starts as root for setup, then `cpsampler` (2103), core 3, `SCHED_FIFO` 60 | Busy-polls GPIO 5 (A) and 6 (B) every 100 µs on its dedicated core, debounces, publishes counts to shared memory under a seqlock; never waits on another process | CPU affinity (runmask), `SCHED_FIFO`, `mlockall`, high-resolution timer as an option (`-m timer`), `mmap_device_memory` of the RP1 registers, POSIX shared memory, `procmgr_ability` deny-and-lock after setup |
-| `odo-notary` ([`src/odo_notary.c`](src/odo_notary.c), [`src/cp_notary.c`](src/cp_notary.c)) | `cpnotary` (2101) | Applies the rules every 100 ms, signs records, serves `/dev/odo/{km,status,chain}`, refuses and signs writes | Resource manager (`resmgr_attach`, iofunc handlers), `procmgr_ability` deny-and-lock, `devctl` with caller credentials, absolute `clock_nanosleep` |
+| `odo-notary` ([`src/odo_notary.c`](src/odo_notary.c), [`src/cp_notary.c`](src/cp_notary.c)) | `cpnotary` (2101), supplementary group `i2c` only | Applies the rules every 100 ms, signs records, serves `/dev/odo/{km,status,chain}`, refuses and signs writes. A lower-priority thread reads the MPU-6050's FIFO and classifies 1 s windows; the rule thread only reads its last verdict and treats one older than 2.5 s as no IMU | Resource manager (`resmgr_attach`, iofunc handlers), `procmgr_ability` deny-and-lock, `devctl` with caller credentials, absolute `clock_nanosleep` |
 | `odo-uplink` ([`src/odo_uplink.c`](src/odo_uplink.c)) | `cpuplink` (2102) | Sends new records to the registry; asks the notary to sign `ANCHORED` | Reads only `/dev/odo/chain`; the only caller the notary accepts `DCMD_ODO_ANCHOR` from |
 | `cp-registry.py`, `cp-certificate.py`, `cp-verify.py`, `cp-dash.py` ([`tools/`](tools/)) | Mac | Registry, buyer's certificate, independent verifier, live dashboard (reads `/dev/odo/status` over ssh; green, amber for blocker or scaled feed, red once a refused write is signed) | |
 
@@ -163,8 +163,16 @@ tools/cp-dash.py                                  # live status of the car in th
 ```
 
 Wiring: Hall A (cluster feed, through the blocker switch) on GPIO 5 (header pin
-29), Hall B (witness) on GPIO 6 (pin 31), scope marker on GPIO 26 (pin 37), all
-3.3 V. Pico pulse generator: [`pico/README.md`](pico/README.md).
+29), Hall B (witness) on GPIO 6 (pin 31), scope marker on GPIO 26 (pin 37), MPU-6050
+on I2C1 (SDA pin 3, SCL pin 5, AD0 to GND for address 0x68), all 3.3 V.
+
+IMU motion model (M6): record on the Pi with `odo-imu record -s 120 -o motor-1.csv`
+(motor at several speeds; motor off, desk tapped, rig carried for the still class;
+`odo-imu probe` first), then on the Mac `make build/host/imu-features` and
+`tools/train_motion.py --moving motor-*.csv --still off-*.csv tap-*.csv carry-*.csv`.
+It reports accuracy holding out one whole recording at a time and writes
+`include/cp_motion_model_gen.h`; rebuild and deploy. Without that file the notary
+reports P(moving) as n/a and the both-feeds rule cannot fire. Pico pulse generator: [`pico/README.md`](pico/README.md).
 
 Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
 --tamper-demo` (one flipped byte), `scripts/target/cp-attack.py` (every write path).
@@ -174,7 +182,7 @@ Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
 | Path | Contents |
 |---|---|
 | `src/`, `include/` | QNX programs and the shared C core (record, chain, notary rules, ratio model) |
-| `host/` | C tests: tick simulation, chain, notary with a simulated two-sensor wheel |
+| `host/` | C tests: tick simulation, chain, notary with a simulated two-sensor wheel, IMU features; `imu-features` (training features from the car's own code) |
 | `tools/` | Python: shared chain rules (`cpchain.py`), verifier, registry, certificate, explainer, dashboard, tests |
 | `scripts/` | Build, deploy and on-target scripts |
 | `pico/` | Pulse generator for the counting tests |

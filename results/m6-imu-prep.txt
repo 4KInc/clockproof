@@ -1,0 +1,95 @@
+# M6 preparation: IMU pipeline without the sensor (2026-12-06)
+# Every figure below is from the runs shown. Nothing here measures the classifier on the rig:
+# the training run uses SYNTHETIC recordings and proves only the plumbing.
+
+## 1. Host tests (make host-test, after the IMU commits)
+1219 checks, 0 failures
+89 checks, 0 failures
+21413 checks, 0 failures
+Ran 111 tests in 4.229s
+OK (skipped=1)
+(1219 checks = host/test_imu: FIFO decoding, the MPU-6050 setup sequence, features of known
+ signals incl. vibration across gravity, window restart, Q15 inference and clamping.)
+
+## 2. Training pipeline on synthetic recordings (tools/test_motion.py synth(), seeds 10-15, 20-25)
+# motor: 25-45 Hz vibration on a random axis; still: noise; tapped: 60 Hz ringing impulses;
+# carried: 0.5-2 Hz sway and rotation. Labels: motor = moving, the rest = still.
+$ train_motion.py --moving motor-0..5.csv --still still-0,1 tapped-2,3 carried-4,5 --out synthetic-model.h
+Recordings: 6 moving, 6 still; 720 windows
+
+Held out one recording at a time (P >= 0.9 counts as moving):
+  moving  motor-0.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  moving  motor-1.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  moving  motor-2.csv                                60 windows  correct   49 (0.817)  at 0.5: 1.000
+  moving  motor-3.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  moving  motor-4.csv                                60 windows  correct   59 (0.983)  at 0.5: 1.000
+  moving  motor-5.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  still   still-0.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  still   still-1.csv                                60 windows  correct   60 (1.000)  at 0.5: 1.000
+  still   tapped-2.csv                               60 windows  correct   60 (1.000)  at 0.5: 1.000
+  still   tapped-3.csv                               60 windows  correct   60 (1.000)  at 0.5: 1.000
+  still   carried-4.csv                              60 windows  correct   60 (1.000)  at 0.5: 0.983
+  still   carried-5.csv                              60 windows  correct   60 (1.000)  at 0.5: 1.000
+Held-out accuracy: 0.983 at P >= 0.9, 0.999 at 0.5; still windows called moving: 0 of 360
+
+Model (standardised features): acc_rms -0.090, gyro_rms +1.325, band_5_20 -7.203, band_20_50 +23.041, zcr +0.459, bias -6.094
+Wrote synthetic-model.h
+C check: rebuilt imu-features with it; Q15 verdicts on 720 windows differ by at most 0 LSB
+
+# Found while building this: features on the acceleration MAGNITUDE missed vibration across
+# gravity (a 'motor' recording read as still: held-out accuracy 0.787). Gravity is now removed per
+# axis. With 3 motor recordings one held-out motor recording sat between P 0.5 and 0.9 (0.889);
+# with 6 (several speeds, as the rig plan records) 0.983. Lesson for M6: record the motor at
+# several speeds, and more than one recording of each kind.
+
+## 3. On the Pi, no sensor wired (QNX 8.0, Pi 5)
+$ odo-imu probe                 (as qnxuser, a member of group i2c)
+odo-imu: no MPU-6050 at 0x68 on /dev/i2c1 (i2c result 1: nothing answered)    exit 1
+$ odo-imu probe -d /dev/i2c9    (as root)
+odo-imu: no MPU-6050 at 0x68 on /dev/i2c9 (i2c result 3: no bus driver)       exit 1
+
+$ cp-run.sh start; notary log
+odo-notary: running as uid 2101 gid 2101 + group i2c; 91 abilities denied and locked
+odo-notary: motion model: none
+$ pidin (odo-notary threads: priority, state)
+  1 10f RECEIVE   2 40f SIGWAITINFO   3 40f NANOSLEEP (rules)   4 30f NANOSLEEP (IMU)
+$ cat /dev/odo/status  (IMU fields; ~12 s apart)
+  "imu":"absent","imu_windows":0,"imu_resets":0,"imu_errors":2,"motion_q15":-1,"motion_model":"none"
+  "imu":"absent","imu_windows":0,"imu_resets":0,"imu_errors":4,"motion_q15":-1,"motion_model":"none"
+# The IMU thread retries every 5 s; the rule thread reads only its last verdict and uses -1 (no IMU)
+# when it is older than 2.5 s, so records keep CP_FLAG_NO_IMU. Of the /dev/i2c* nodes only /dev/i2c1 is in group i2c:
+crw-rw----  1 root i2c  0,   1 2026-12-06 23:12 /dev/i2c1
+crw-rw----  1 root root 0,   1 1970-01-01 00:00 /dev/i2c4
+crw-rw----  1 root root 0,   1 1970-01-01 00:00 /dev/i2c6
+$ echo 999 > /dev/odo/km   (notary with the i2c group)
+sh: cannot create /dev/odo/km: Operation not permitted   exit 1; status tamper_signed 1
+
+## 4. Sampler timing, notary IMU thread on (retrying, no sensor) vs off (-I none)
+# Each: stack restarted, then odo-ticks snapshot, odo-load -t 30 -b 1 on cores 0-2, odo-ticks -d.
+# First, one run with the IMU thread on, after the status checks above (stack not restarted):
+ticks_a=0 ticks_b=0 cycles=300300 missed=0 seconds=30.030 (expected cycles 300300 at 100 us)
+lateness vs due time: p99<4 p99.9<6 max <47 us (1 us buckets; samples 300264)
+gap between samples : p99<102 p99.9<104 max <146 us (1 us buckets; samples 300264)
+# Then alternating, each right after a restart:
+=== IMU thread on
+ticks_a=0 ticks_b=0 cycles=300350 missed=0 seconds=30.035 (expected cycles 300350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <40 us (1 us buckets; samples 300352)
+gap between samples : p99<102 p99.9<104 max <139 us (1 us buckets; samples 300353)
+=== IMU thread off
+ticks_a=0 ticks_b=0 cycles=300350 missed=0 seconds=30.035 (expected cycles 300350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <16 us (1 us buckets; samples 300353)
+gap between samples : p99<102 p99.9<104 max <114 us (1 us buckets; samples 300353)
+=== IMU thread on
+ticks_a=0 ticks_b=0 cycles=300350 missed=0 seconds=30.035 (expected cycles 300350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <8 us (1 us buckets; samples 300375)
+gap between samples : p99<102 p99.9<104 max <107 us (1 us buckets; samples 300375)
+=== IMU thread off
+ticks_a=0 ticks_b=0 cycles=300350 missed=0 seconds=30.035 (expected cycles 300350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <8 us (1 us buckets; samples 300340)
+gap between samples : p99<102 p99.9<104 max <106 us (1 us buckets; samples 300340)
+
+# Reading: worst lateness 47, 40 and 8 us with the thread on; 16 and 8 us with it off. p99.9 < 6 us
+# and 0 missed in all five. The two largest outliers were both with the thread on, but the second
+# on/off pair was 8 and 8 us: five runs cannot settle whether the thread adds rare outliers. Not
+# settled. Repeat with more runs, and with the sensor wired (a transfer every 50 ms instead of one
+# probe every 5 s), with a kernel trace (cp-trace.sh) if the outliers persist.
