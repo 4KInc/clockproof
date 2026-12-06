@@ -1,0 +1,85 @@
+# A2/A4 anchoring round trip on the dedicated Pi, 2026-12-06 (Mac time). Output verbatim.
+# Registry: tools/cp-registry.py serve on the Mac (192.168.2.1:47210); uplink interval 10 s for this run (demo default 30 s).
+
+$ cat cp-uplink.log (Pi; NOT_ENROLLED lines before enrollment omitted)
+2026-09-02T00:11:29 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+2026-09-02T00:11:29 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:11:39 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:11:49 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:11:59 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:09 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:19 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:29 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:39 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:49 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:12:59 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:09 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:19 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:29 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:39 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:49 odo-uplink: open /dev/odo/chain: No such file or directory
+2026-09-02T00:13:55 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+2026-09-02T00:13:55 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:05 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:15 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:25 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:35 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:45 odo-uplink: /dev/odo/chain is not a version-2 chain export
+2026-09-02T00:14:54 odo-uplink: registry 192.168.2.1:47210, every 10 s, chain /dev/odo/chain
+2026-09-02T00:15:44 odo-uplink: sent seq 3..3: OK, anchored seq 3: 0 new records; anchored seq 3 at 0.000 km
+2026-09-02T00:15:54 odo-uplink: sent seq 4..4: OK, anchored seq 4: 1 new records; anchored seq 4 at 0.000 km
+2026-09-02T00:15:54 odo-uplink: notary signed ANCHORED for seq 4
+2026-09-02T00:16:04 odo-uplink: sent seq 5..10: OK, anchored seq 10: 6 new records; anchored seq 10 at 0.000 km
+2026-09-02T00:16:04 odo-uplink: notary signed ANCHORED for seq 10
+2026-09-02T00:16:14 odo-uplink: sent seq 11..11: OK, anchored seq 11: 1 new records; anchored seq 11 at 0.000 km
+2026-09-02T00:16:24 odo-uplink: sent seq 11..11: OK, anchored seq 11: 0 new records; anchored seq 11 at 0.000 km
+2026-09-02T00:16:34 odo-uplink: sent seq 12..22: OK, anchored seq 22: 11 new records; anchored seq 22 at 0.000 km
+2026-09-02T00:16:34 odo-uplink: notary signed ANCHORED for seq 22
+2026-09-02T00:16:44 odo-uplink: sent seq 23..23: OK, anchored seq 23: 1 new records; anchored seq 23 at 0.000 km
+
+$ registry log (Mac)
+registry listening on 0.0.0.0:47210, db build/registry/registry.sqlite, stale window 120 s
+2026-12-06T14:18:50 50919236885f866dc87b144f46db95ad OK: 0 new records; anchored seq 3 at 0.000 km
+2026-12-06T14:19:00 50919236885f866dc87b144f46db95ad OK: 1 new records; anchored seq 4 at 0.000 km
+2026-12-06T14:19:10 50919236885f866dc87b144f46db95ad OK: 6 new records; anchored seq 10 at 0.000 km
+2026-12-06T14:19:20 50919236885f866dc87b144f46db95ad OK: 1 new records; anchored seq 11 at 0.000 km
+2026-12-06T14:19:30 50919236885f866dc87b144f46db95ad OK: 0 new records; anchored seq 11 at 0.000 km
+2026-12-06T14:19:40 50919236885f866dc87b144f46db95ad OK: 11 new records; anchored seq 22 at 0.000 km
+2026-12-06T14:19:50 50919236885f866dc87b144f46db95ad OK: 1 new records; anchored seq 23 at 0.000 km
+
+$ cat /dev/odo/chain > pi-chain.bin; cp-verify.py pi-chain.bin
+warning: no trusted key given: checked against the key GENESIS names (self-consistent only)
+   seq  boot       km (A)       km (B)  event
+     0     1        0.000        0.000  GENESIS           calibration 50000 um/tick
+     1     1        0.000        0.000  SHUTDOWN          
+     2     1        0.000        0.000  GAP               notary restart, 2436.7 ms
+     3     1        0.000        0.000  RESUME            after notary restart
+     4     1        0.000        0.000  TAMPER_ATTEMPT    pid 16142386 uid 1000 tried open for write: refused with EPERM
+     5     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 4 (registry time 1796588340, as reported)
+     6     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried open for write: refused with EPERM
+     7     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried open for write: refused with EPERM
+     8     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried write: refused with EPERM
+     9     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried chmod: refused with EPERM
+    10     1        0.000        0.000  TAMPER_ATTEMPT    pid 16412723 uid 1000 tried unlink: refused with EPERM
+    11     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 10 (registry time 1796588350, as reported)
+    12     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried open for write: refused with EPERM
+    13     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried open for write: refused with EPERM
+    14     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried write: refused with EPERM
+    15     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried chmod: refused with EPERM
+    16     1        0.000        0.000  TAMPER_ATTEMPT    pid 16650290 uid 1000 tried unlink: refused with EPERM
+    17     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried open for write: refused with EPERM
+    18     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried open for write: refused with EPERM
+    19     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried write: refused with EPERM
+    20     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried chmod: refused with EPERM
+    21     1        0.000        0.000  TAMPER_ATTEMPT    pid 16691251 uid 2102 tried unlink: refused with EPERM
+    22     1        0.000        0.000  TAMPER_ATTEMPT    pid 16728114 uid 1000 tried open for write: refused with EPERM
+    23     1        0.000        0.000  ANCHORED          registry acknowledged up to seq 22 (registry time 1796588380, as reported)
+
+format v2, records 24, boots 1, odometer 0.000 km
+device 50919236885f866dc87b144f46db95ad
+events: ANCHORED 3, GAP 1, GENESIS 1, RESUME 1, SHUTDOWN 1, TAMPER_ATTEMPT 17
+key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb (named by GENESIS, not independently trusted)
+CHAIN OK: 24 records, every link and signature verified
+
+$ cp-registry.py status
+50919236885f866dc87b144f46db95ad  CLOCKPROOF-DEMO-0001   key 5615:8df2:d298:85b7:4b4b:3482:ff80:c4bb  anchored seq 23 at 0.000 km  last upload 8 s ago

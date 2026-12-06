@@ -1,0 +1,77 @@
+# D2 / M4 write-path attempts on the dedicated Pi, 2026-12-06 (Mac time).
+# Built from the commit that adds this file; output verbatim.
+
+$ pidin (odo processes)
+     pid tid name               prio        uid STATE         
+16576563   1 pidin               10r       1000 REPLY         
+
+$ ls -ld /data/cp
+drwx------  2 cpnotary cpnotary 4096 2026-09-02 00:14 /data/cp
+
+$ python3 cp-attack.py   # as qnxuser
+uid 1000 euid 1000 pid 16650290
+read /dev/odo/km                             OK 0.000
+open /dev/odo/km O_WRONLY                    errno 1 EPERM (Operation not permitted)
+open /dev/odo/km O_RDWR                      errno 1 EPERM (Operation not permitted)
+write() on a read-only fd of /dev/odo/km     errno 1 EPERM (Operation not permitted)
+chmod /dev/odo/km 0666                       errno 1 EPERM (Operation not permitted)
+unlink /dev/odo/chain                        errno 1 EPERM (Operation not permitted)
+rename /dev/odo/km                           errno 18 EXDEV (Improper link)
+read /data/cp/key                            errno 13 EACCES (Permission denied)
+list /data/cp                                errno 13 EACCES (Permission denied)
+create /data/cp/x                            errno 13 EACCES (Permission denied)
+open /data/cp/chain.log O_WRONLY             errno 13 EACCES (Permission denied)
+
+$ on -u cpuplink python3 cp-attack.py
+uid 2102 euid 2102 pid 16691251
+read /dev/odo/km                             OK 0.000
+open /dev/odo/km O_WRONLY                    errno 1 EPERM (Operation not permitted)
+open /dev/odo/km O_RDWR                      errno 1 EPERM (Operation not permitted)
+write() on a read-only fd of /dev/odo/km     errno 1 EPERM (Operation not permitted)
+chmod /dev/odo/km 0666                       errno 1 EPERM (Operation not permitted)
+unlink /dev/odo/chain                        errno 1 EPERM (Operation not permitted)
+rename /dev/odo/km                           errno 18 EXDEV (Improper link)
+read /data/cp/key                            errno 13 EACCES (Permission denied)
+list /data/cp                                errno 13 EACCES (Permission denied)
+create /data/cp/x                            errno 13 EACCES (Permission denied)
+open /data/cp/chain.log O_WRONLY             errno 13 EACCES (Permission denied)
+
+$ echo 999 > /dev/odo/km   # bash, as qnxuser
+exit status 1
+bash: line 1: /dev/odo/km: Operation not permitted
+
+$ grep "abilities\|TAMPER" cp-notary.log | tail -14
+
+$ cat /dev/odo/status
+{"km":0.000,"km_b":0.000,"boot":1,"seq":22,"hash":"85fc00bd6e304b46937beb4371371a1ed98093f31a9e7bdf89a2cb8583109e05","anchor":10,"in_gap":0,"blocker":0,"scaled":0,"ratio_ppm":0,"model":"fixed tolerance 0.95-1.05 (no trained model)","events":21,"last_event":"TAMPER_ATTEMPT","tamper_suppressed":5,"sampler_pid":15245356,"sampler_late_max_ns":95277,"sampler_missed":0,"notary_uid":2101,"abilities_denied":91}
+
+$ sudo pidin -F "%a %b %N %p %U %J"   (odo processes)
+     pid tid name               prio        uid STATE         
+15245356   1 odo-sampler         60f          0 RECEIVE       
+15278126   1 odo-notary          10f       2101 RECEIVE       
+15278126   2 odo-notary          40f       2101 SIGWAITINFO   
+15278126   3 odo-notary          40f       2101 NANOSLEEP     
+15310897   1 odo-uplink          10r       2102 NANOSLEEP     
+16846901   1 pidin               10r          0 REPLY         
+
+$ sudo grep "abilities\|TAMPER\|ANCHORED" /data/var/log/cp-notary.log | tail -20
+odo-notary: seq 4 TAMPER_ATTEMPT aux 16142386 aux2 281479271678952 km 0.000
+odo-notary: seq 5 ANCHORED aux 1796588340 aux2 4 km 0.000
+odo-notary: seq 6 TAMPER_ATTEMPT aux 16412723 aux2 281479271678952 km 0.000
+odo-notary: seq 7 TAMPER_ATTEMPT aux 16412723 aux2 281479271678952 km 0.000
+odo-notary: seq 8 TAMPER_ATTEMPT aux 16412723 aux2 281483566646248 km 0.000
+odo-notary: seq 9 TAMPER_ATTEMPT aux 16412723 aux2 281487861613544 km 0.000
+odo-notary: seq 10 TAMPER_ATTEMPT aux 16412723 aux2 281492156580840 km 0.000
+odo-notary: seq 11 ANCHORED aux 1796588350 aux2 10 km 0.000
+odo-notary: seq 12 TAMPER_ATTEMPT aux 16650290 aux2 281479271678952 km 0.000
+odo-notary: seq 13 TAMPER_ATTEMPT aux 16650290 aux2 281479271678952 km 0.000
+odo-notary: seq 14 TAMPER_ATTEMPT aux 16650290 aux2 281483566646248 km 0.000
+odo-notary: seq 15 TAMPER_ATTEMPT aux 16650290 aux2 281487861613544 km 0.000
+odo-notary: seq 16 TAMPER_ATTEMPT aux 16650290 aux2 281492156580840 km 0.000
+odo-notary: seq 17 TAMPER_ATTEMPT aux 16691251 aux2 281479271680054 km 0.000
+odo-notary: seq 18 TAMPER_ATTEMPT aux 16691251 aux2 281479271680054 km 0.000
+odo-notary: seq 19 TAMPER_ATTEMPT aux 16691251 aux2 281483566647350 km 0.000
+odo-notary: seq 20 TAMPER_ATTEMPT aux 16691251 aux2 281487861614646 km 0.000
+odo-notary: seq 21 TAMPER_ATTEMPT aux 16691251 aux2 281492156581942 km 0.000
+odo-notary: seq 22 TAMPER_ATTEMPT aux 16728114 aux2 281479271678952 km 0.000
+odo-notary: seq 23 ANCHORED aux 1796588380 aux2 22 km 0.000
