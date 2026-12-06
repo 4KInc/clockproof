@@ -3,6 +3,7 @@
 #   sudo sh ~qnxuser/cp/cp-run.sh start <registry_host> [vin]
 #   sudo sh ~qnxuser/cp/cp-run.sh stop
 #   sudo sh ~qnxuser/cp/cp-run.sh status
+# Environment: UPLINK_INTERVAL (s, default 30); NOTARY_ARGS (extra odo-notary options, e.g. "-I none": no IMU)
 # Logs: /data/var/log/cp-{sampler,notary,uplink}.log
 set -u
 CP=/data/home/qnxuser/cp
@@ -24,7 +25,7 @@ start)
     running odo-sampler || nohup "$BIN/odo-sampler" </dev/null >>"$LOG/cp-sampler.log" 2>&1 &
     sleep 1
     [ -s /data/cp/key ] && key= || key=-K
-    running odo-notary || nohup "$BIN/odo-notary" -V "$vin" $key </dev/null >>"$LOG/cp-notary.log" 2>&1 &
+    running odo-notary || nohup "$BIN/odo-notary" -V "$vin" $key ${NOTARY_ARGS:-} </dev/null >>"$LOG/cp-notary.log" 2>&1 &
     sleep 2
     running odo-uplink || nohup on -u cpuplink "$BIN/odo-uplink" -H "$reg" -i "$UPLINK_INTERVAL" </dev/null >>"$LOG/cp-uplink.log" 2>&1 &
     sleep 1

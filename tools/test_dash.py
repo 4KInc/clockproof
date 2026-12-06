@@ -142,6 +142,16 @@ class Frame(unittest.TestCase):
         self.assertIn("A/B ratio 1.000", text)
         self.assertIn("late max 3.0 us   gap max 101.5 us   missed 0", text)
         self.assertIn("2 signed, 0 rate-limited", text)
+        self.assertNotIn("IMU ", text)   # older notary: no IMU fields, no line
+
+    def test_frame_imu_line(self):
+        m = d.Model()
+        m.update(st(imu="absent", imu_windows=0, imu_resets=0, motion_q15=-1, motion_model="none"), when=50)
+        text = "\n".join(t for t, _ in d.frame(m, "pi", now=50.5))
+        self.assertIn("IMU            absent   P(moving) n/a   windows 0   FIFO resets 0   model none", text)
+        m.update(st(imu="ok", imu_windows=12, imu_resets=1, motion_q15=32767, motion_model="x"), when=51)
+        text = "\n".join(t for t, _ in d.frame(m, "pi", now=51.5))
+        self.assertIn("IMU            ok   P(moving) 1.000   windows 12", text)
 
     def test_frame_without_data(self):
         text = "\n".join(t for t, _ in d.frame(d.Model(), "pi", now=5))

@@ -38,6 +38,8 @@
 #include <unistd.h>
 
 #include "cp_chain.h"
+#include "cp_imu.h"
+#include "cp_mpu6050.h"
 #include "cp_notary.h"
 #include "cp_record.h"
 #include "cp_rt.h"
@@ -57,6 +59,15 @@ static const struct cp_ticks_shm *shm;
 static uid_t uplink_uid = (uid_t)-1;
 static int abilities_denied;
 static struct cp_ticks last_ticks;
+
+/* IMU: its own thread; the rule thread only reads these. */
+#define IMU_STALE_NS 2500000000ull   /* verdict older than this counts as no IMU */
+static struct cp_mpu imu;
+static const char *imu_dev = "/dev/i2c1";
+static int imu_group;                /* group i2c added at the user switch */
+static _Atomic int imu_up;
+static _Atomic int imu_q15 = -1;
+static _Atomic uint64_t imu_at_ns, imu_windows;
 static uint8_t outbuf[65536];
 
 static void log_event(uint64_t before)
@@ -126,6 +137,13 @@ static int h_chmod(resmgr_context_t *ctp, io_chmod_t *msg, RESMGR_OCB_T *ocb) { 
 static int h_chown(resmgr_context_t *ctp, io_chown_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 3); }
 static int h_utime(resmgr_context_t *ctp, io_utime_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 3); }
 
+static int motion_now(void)
+{
+    uint64_t at = atomic_load(&imu_at_ns), now = cp_now_ns();
+    if (!atomic_load(&imu_up) || !at || now - at > IMU_STALE_NS) return -1;
+    return atomic_load(&imu_q15);
+}
+
 static size_t status_json(char *b, size_t n)
 {
     char hash[65];
@@ -134,13 +152,18 @@ static size_t status_json(char *b, size_t n)
         "{\"km\":%.3f,\"km_b\":%.3f,\"boot\":%llu,\"seq\":%llu,\"hash\":\"%s\",\"anchor\":%lld,"
         "\"in_gap\":%d,\"blocker\":%d,\"scaled\":%d,\"ratio_ppm\":%u,\"model\":\"%s\",\"events\":%llu,"
         "\"last_event\":\"%s\",\"tamper_signed\":%u,\"tamper_suppressed\":%u,\"sampler_pid\":%u,\"sampler_late_max_ns\":%llu,"
-        "\"sampler_gap_max_ns\":%llu,\"sampler_missed\":%llu,\"notary_uid\":%u,\"abilities_denied\":%d}\n",
+        "\"sampler_gap_max_ns\":%llu,\"sampler_missed\":%llu,\"notary_uid\":%u,\"abilities_denied\":%d,"
+        "\"imu\":\"%s\",\"imu_windows\":%llu,\"imu_resets\":%llu,\"imu_errors\":%llu,\"motion_q15\":%d,"
+        "\"motion_model\":\"%s\"}\n",
         N.um_a / 1e9, N.um_b / 1e9, (unsigned long long)N.boot_id, (unsigned long long)(C.n - 1), hash,
         N.last_anchor == UINT64_MAX ? -1LL : (long long)N.last_anchor,
         N.in_gap, N.blk_ab || N.blk_imu, N.scaled, N.last_ratio_ppm, N.cfg.model->source,
         (unsigned long long)N.events, N.events ? cp_type_name(N.last_event) : "",
         N.tamper_signed, N.tamper_suppressed, last_ticks.sampler_pid, (unsigned long long)last_ticks.late_max_ns,
-        (unsigned long long)last_ticks.gap_max_ns, (unsigned long long)last_ticks.missed, (unsigned)getuid(), abilities_denied);
+        (unsigned long long)last_ticks.gap_max_ns, (unsigned long long)last_ticks.missed, (unsigned)getuid(), abilities_denied,
+        !imu_dev ? "off" : atomic_load(&imu_up) ? "ok" : "absent", (unsigned long long)atomic_load(&imu_windows),
+        (unsigned long long)imu.resets, (unsigned long long)imu.errors, motion_now(),
+        cp_motion_model.source ? cp_motion_model.source : "none");
 }
 
 static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
@@ -242,6 +265,7 @@ static cp_obs_t observe(void)
     o.sampler_pid = t.sampler_pid;
     o.stale_ns = now > t.mono_ns ? now - t.mono_ns : 0;
     o.ok = atomic_load(&((struct cp_ticks_shm *)shm)->hdr.pid) != 0 && o.stale_ns < CP_STALE_NS;
+    o.motion_q15 = (int16_t)motion_now();
     return o;
 }
 
@@ -269,6 +293,43 @@ static void *rule_thread(void *arg)
     return NULL;
 }
 
+static cp_imu_feat_t imu_feat;
+
+static void imu_sample(void *ctx, const cp_imu_raw_t *r)
+{
+    (void)ctx;
+    double f[CP_IMU_NFEAT];
+    if (cp_imu_feat_push(&imu_feat, r, f)) {
+        atomic_store(&imu_q15, cp_motion_q15(&cp_motion_model, f));
+        atomic_store(&imu_at_ns, cp_now_ns());
+        atomic_fetch_add(&imu_windows, 1);
+    }
+}
+
+/* Reads the MPU-6050 FIFO every 50 ms. A missing sensor is retried every 5 s. A
+ * transfer the bus driver never answers blocks only this thread (no ability to kill
+ * the driver is kept); the rule thread then sees a stale verdict and uses -1. */
+static void *imu_thread(void *arg)
+{
+    (void)arg;
+    cp_imu_feat_init(&imu_feat);
+    cp_mpu_init(&imu, imu_dev, CP_MPU_ADDR);
+    for (;;) {
+        if (!imu.up) {
+            atomic_store(&imu_up, 0);
+            if (cp_mpu_setup_dev(&imu) != 0) { sleep(5); continue; }
+            fprintf(stderr, "odo-notary: IMU found (WHO_AM_I 0x%02x) on %s\n", imu.who, imu_dev);
+            cp_imu_feat_restart(&imu_feat);
+            atomic_store(&imu_up, 1);
+        }
+        struct timespec ts = { 0, 50000000 };
+        nanosleep(&ts, NULL);
+        int n = cp_mpu_poll(&imu, imu_sample, NULL);
+        if (n == -2) cp_imu_feat_restart(&imu_feat);
+    }
+    return NULL;
+}
+
 static void *signal_thread(void *arg)
 {
     sigset_t *set = arg;
@@ -290,7 +351,11 @@ static int switch_user(const char *name)
 {
     struct passwd *pw = getpwnam(name);
     if (!pw) { fprintf(stderr, "odo-notary: no user %s\n", name); return -1; }
-    if (setgroups(0, NULL) != 0 || setgid(pw->pw_gid) != 0 || setuid(pw->pw_uid) != 0) {
+    /* The only supplementary group kept is i2c (for the IMU), if the IMU is on and it exists. */
+    struct group *gr = imu_dev ? getgrnam("i2c") : NULL;
+    gid_t g = gr ? gr->gr_gid : 0;
+    imu_group = gr != NULL;
+    if (setgroups(gr ? 1 : 0, gr ? &g : NULL) != 0 || setgid(pw->pw_gid) != 0 || setuid(pw->pw_uid) != 0) {
         perror("odo-notary: switch user");
         return -1;
     }
@@ -311,7 +376,7 @@ static int drop_abilities(void)
 static void usage(void)
 {
     fprintf(stderr, "usage: odo-notary -V VIN [-d dir] [-u um_per_tick] [-K] [-U user] [-A uplink_user]\n"
-                    "                  [-c core] [-r prio] [-p period_ms]\n");
+                    "                  [-c core] [-r prio] [-p period_ms] [-I /dev/i2c1 | -I none]\n");
     exit(2);
 }
 
@@ -320,7 +385,7 @@ int main(int argc, char **argv)
     const char *dir = "/data/cp", *vin = NULL, *user = "cpnotary", *uplink = "cpuplink";
     unsigned um = 50000, core = 2, period_ms = 100;
     int prio = 40, create = 0, opt;
-    while ((opt = getopt(argc, argv, "V:d:u:KU:A:c:r:p:")) != -1) {
+    while ((opt = getopt(argc, argv, "V:d:u:KU:A:c:r:p:I:")) != -1) {
         switch (opt) {
         case 'V': vin = optarg; break;
         case 'd': dir = optarg; break;
@@ -331,6 +396,7 @@ int main(int argc, char **argv)
         case 'c': core = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'r': prio = atoi(optarg); break;
         case 'p': period_ms = (unsigned)strtoul(optarg, NULL, 0); break;
+        case 'I': imu_dev = strcmp(optarg, "none") ? optarg : NULL; break;
         default: usage();
         }
     }
@@ -382,8 +448,8 @@ int main(int argc, char **argv)
     /* 2. Become the notary user; give up every ability for good. */
     if (getuid() == 0 && switch_user(user) != 0) return 1;
     abilities_denied = drop_abilities();
-    fprintf(stderr, "odo-notary: running as uid %u gid %u; %d abilities denied and locked\n",
-            (unsigned)getuid(), (unsigned)getgid(), abilities_denied);
+    fprintf(stderr, "odo-notary: running as uid %u gid %u%s; %d abilities denied and locked\n",
+            (unsigned)getuid(), (unsigned)getgid(), imu_group ? " + group i2c" : "", abilities_denied);
 
     /* 3. Key and chain, as the notary user. */
     umask(077);
@@ -423,6 +489,7 @@ int main(int argc, char **argv)
                 e == CP_ERR_ARG ? ": VIN does not match this chain's device" : "");
         return 1;
     }
+    fprintf(stderr, "odo-notary: motion model: %s\n", cp_motion_model.source ? cp_motion_model.source : "none");
     fprintf(stderr, "odo-notary: chain %llu records, boot %llu (%s), %.3f km, model: %s\n",
             (unsigned long long)C.n, (unsigned long long)N.boot_id, same_boot ? "same boot" : "new boot",
             N.um_a / 1e9, cfg.model->source);
@@ -431,6 +498,16 @@ int main(int argc, char **argv)
     pthread_t t;
     pthread_create(&t, NULL, signal_thread, &set);
     pthread_create(&t, NULL, rule_thread, (void *)(uintptr_t)(period_ms * 1000000ull));
+    if (imu_dev) {   /* below the rule thread */
+        pthread_attr_t at;
+        struct sched_param sp = { .sched_priority = prio > 10 ? prio - 10 : 1 };
+        pthread_attr_init(&at);
+        pthread_attr_setinheritsched(&at, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy(&at, SCHED_FIFO);
+        pthread_attr_setschedparam(&at, &sp);
+        if (pthread_create(&t, &at, imu_thread, NULL) != 0)
+            fprintf(stderr, "odo-notary: IMU thread not started; P(moving) stays n/a\n");
+    }
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {
         dispatch_context_t *c = dispatch_block(ctp);

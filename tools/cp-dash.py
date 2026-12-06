@@ -178,6 +178,11 @@ def frame(m, host, now=None):
               s.get("sampler_missed", 0)), WARN if s.get("sampler_missed") or s.get("in_gap") else None),
             ("Notary         uid %s   abilities denied %s" % (s.get("notary_uid"), s.get("abilities_denied")), None),
         ]
+        if "imu" in s:   # notary builds with the IMU thread
+            q = s.get("motion_q15", -1)
+            out.append(("IMU            %s   P(moving) %s   windows %s   FIFO resets %s   model %s" % (
+                s["imu"], "%.3f" % (q / 32767) if q >= 0 else "n/a", s.get("imu_windows", 0),
+                s.get("imu_resets", 0), s.get("motion_model", "?")), None))
     out += [("", None), ("Events seen (Mac time)", None)]
     out += [("  %s  %s" % (time.strftime("%H:%M:%S", time.localtime(t)), x), None) for t, x in m.log] or \
            [("  none yet", None)]
