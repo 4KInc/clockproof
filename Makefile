@@ -15,7 +15,7 @@ QCFLAGS  = -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter \
            -Iinclude -Ithird_party/monocypher
 QOUT     = build/aarch64le
 QTARGETS = $(QOUT)/hello $(QOUT)/odo-sampler $(QOUT)/odo-ticks $(QOUT)/odo-load \
-           $(QOUT)/odo-notary $(QOUT)/odo-uplink $(QOUT)/odo-ctl
+           $(QOUT)/odo-notary $(QOUT)/odo-uplink $(QOUT)/odo-ctl $(QOUT)/odo-imu
 
 .DEFAULT_GOAL := host-test
 .PHONY: host-test qnx demo clean
@@ -39,9 +39,15 @@ $(QOUT)/odo-load: src/odo_load.c src/cp_rt.c include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_load.c src/cp_rt.c
 
-$(QOUT)/odo-notary: src/odo_notary.c $(NOTARY) $(CORE) $(MONO) src/cp_rt.c src/cp_shm.c include/*.h
+IMU     := src/cp_imu.c src/cp_mpu6050.c src/i2c_bus.c
+
+$(QOUT)/odo-notary: src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.c src/cp_shm.c include/*.h
 	@mkdir -p $(@D)
-	$(QCC) $(QCFLAGS) -o $@ src/odo_notary.c $(NOTARY) $(CORE) $(MONO) src/cp_rt.c src/cp_shm.c
+	$(QCC) $(QCFLAGS) -o $@ src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.c src/cp_shm.c -lm
+
+$(QOUT)/odo-imu: src/odo_imu.c $(IMU) src/cp_shm.c include/*.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/odo_imu.c $(IMU) src/cp_shm.c -lm
 
 $(QOUT)/odo-ctl: src/odo_ctl.c include/odo_dcmd.h
 	@mkdir -p $(@D)
@@ -65,12 +71,22 @@ build/host/odo-uplink: src/odo_uplink.c src/cp_record.c $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -o $@ src/odo_uplink.c src/cp_record.c $(MONO)
 
+build/host/test_imu: host/test_imu.c src/cp_imu.c include/cp_imu.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -o $@ host/test_imu.c src/cp_imu.c -lm
+
+build/host/imu-features: host/imu_features.c src/cp_imu.c include/cp_imu.h $(wildcard include/cp_motion_model_gen.h)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -o $@ host/imu_features.c src/cp_imu.c -lm
+
 build/host/test_tick: host/test_tick.c include/cp_tick.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -o $@ host/test_tick.c
 
-host-test: build/host/test_chain build/host/test_tick build/host/test_notary build/host/odo-uplink
+host-test: build/host/test_chain build/host/test_tick build/host/test_notary build/host/odo-uplink \
+           build/host/test_imu build/host/imu-features
 	./build/host/test_tick
+	./build/host/test_imu
 	./build/host/test_chain
 	./build/host/test_notary
 	rm -rf build/host/notary-demo && ./build/host/test_notary mkdemo build/host/notary-demo build/host/notary-demo.bin
