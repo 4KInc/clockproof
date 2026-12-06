@@ -149,13 +149,14 @@ static size_t status_json(char *b, size_t n)
     char hash[65];
     for (int i = 0; i < 32; i++) snprintf(hash + 2 * i, 3, "%02x", C.last_hash[i]);
     return (size_t)snprintf(b, n,
-        "{\"km\":%.3f,\"km_b\":%.3f,\"boot\":%llu,\"seq\":%llu,\"hash\":\"%s\",\"anchor\":%lld,"
+        "{\"km\":%.3f,\"km_b\":%.3f,\"mm\":%llu,\"mm_b\":%llu,\"boot\":%llu,\"seq\":%llu,\"hash\":\"%s\",\"anchor\":%lld,"
         "\"in_gap\":%d,\"blocker\":%d,\"scaled\":%d,\"ratio_ppm\":%u,\"model\":\"%s\",\"events\":%llu,"
         "\"last_event\":\"%s\",\"tamper_signed\":%u,\"tamper_suppressed\":%u,\"sampler_pid\":%u,\"sampler_late_max_ns\":%llu,"
         "\"sampler_gap_max_ns\":%llu,\"sampler_missed\":%llu,\"notary_uid\":%u,\"abilities_denied\":%d,"
         "\"imu\":\"%s\",\"imu_windows\":%llu,\"imu_resets\":%llu,\"imu_errors\":%llu,\"motion_q15\":%d,"
         "\"motion_model\":\"%s\"}\n",
-        N.um_a / 1e9, N.um_b / 1e9, (unsigned long long)N.boot_id, (unsigned long long)(C.n - 1), hash,
+        N.um_a / 1e9, N.um_b / 1e9, (unsigned long long)(N.um_a / 1000), (unsigned long long)(N.um_b / 1000),
+        (unsigned long long)N.boot_id, (unsigned long long)(C.n - 1), hash,
         N.last_anchor == UINT64_MAX ? -1LL : (long long)N.last_anchor,
         N.in_gap, N.blk_ab || N.blk_imu, N.scaled, N.last_ratio_ppm, N.cfg.model->source,
         (unsigned long long)N.events, N.events ? cp_type_name(N.last_event) : "",
