@@ -1,0 +1,39 @@
+# M8 dashboard against the live Pi, 2026-12-06 16:17 CST (Mac time).
+# tools/cp-dash.py over one ssh connection, 1 s interval, fresh registry on the Mac (enrolled at seq 132).
+# During the 25 s window: odo-ctl checkpoint 1 at +5 s, three refused writes (echo 1 > /dev/odo/km as qnxuser) at +8 s.
+# One refused write had been made before the window (the first --once run below shows it).
+
+$ odo-ctl checkpoint 1   ->  odo-ctl: 1 checkpoint(s) signed
+$ echo 1 > /dev/odo/km   ->  bash: /dev/odo/km: Operation not permitted
+
+### final frame after 25 s (plain text)
+status updates received: 25
+Clockproof  qnxuser@qnxpi.local  16:16:14
+ TAMPER 
+  refused write signed: 4 since the notary started
+
+Odometer (A)        0.000 km   0.00 m/s
+Witness  (B)        0.000 km   0.00 m/s
+Blocker        no
+Scaled feed    no   A/B ratio -   model fixed tolerance 0.95-1.05 (no trained model)
+Refused writes 4 signed, 0 rate-limited (since notary start)
+
+Chain head     seq 140   boot 3   9 events, last ANCHORED
+               dbce3847211c4d2eaa5dc0565281ea43
+Last anchor    seq 139, 1 records since (the car's ANCHORED record; the registry itself decides)
+
+Sampler        pid 18866218   late max 3.8 us   gap max 102.6 us   missed 0
+Notary         uid 2101   abilities denied 91
+
+Events seen (Mac time)
+  16:15:49  connected to the Pi
+  16:15:49  notary up: boot 3, head seq 134, 4 events
+  16:15:55  ANCHORED (head seq 136)
+  16:15:55  registry anchored seq 135
+  16:15:58  3 events, last TAMPER_ATTEMPT (head seq 139)
+  16:15:58  refused write: +3 (signed 4, rate-limited 0)
+  16:16:05  ANCHORED (head seq 140)
+  16:16:05  registry anchored seq 139
+
+### curses mode in a pseudo-terminal, quit with q
+TAMPER, Odometer (A), 'Refused writes 4 signed', Last anchor, 'q quits' all drawn; red colour used; exit status 0

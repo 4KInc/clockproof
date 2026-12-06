@@ -120,7 +120,7 @@ other. The registry's receive time appears in `ANCHORED` records.
 | `odo-sampler` ([`src/odo_sampler.c`](src/odo_sampler.c)) | starts as root for setup, then `cpsampler` (2103), core 3, `SCHED_FIFO` 60 | Busy-polls GPIO 5 (A) and 6 (B) every 100 µs on its dedicated core, debounces, publishes counts to shared memory under a seqlock; never waits on another process | CPU affinity (runmask), `SCHED_FIFO`, `mlockall`, high-resolution timer as an option (`-m timer`), `mmap_device_memory` of the RP1 registers, POSIX shared memory, `procmgr_ability` deny-and-lock after setup |
 | `odo-notary` ([`src/odo_notary.c`](src/odo_notary.c), [`src/cp_notary.c`](src/cp_notary.c)) | `cpnotary` (2101) | Applies the rules every 100 ms, signs records, serves `/dev/odo/{km,status,chain}`, refuses and signs writes | Resource manager (`resmgr_attach`, iofunc handlers), `procmgr_ability` deny-and-lock, `devctl` with caller credentials, absolute `clock_nanosleep` |
 | `odo-uplink` ([`src/odo_uplink.c`](src/odo_uplink.c)) | `cpuplink` (2102) | Sends new records to the registry; asks the notary to sign `ANCHORED` | Reads only `/dev/odo/chain`; the only caller the notary accepts `DCMD_ODO_ANCHOR` from |
-| `cp-registry.py`, `cp-certificate.py`, `cp-verify.py` ([`tools/`](tools/)) | Mac | Registry, buyer's certificate, independent verifier | |
+| `cp-registry.py`, `cp-certificate.py`, `cp-verify.py`, `cp-dash.py` ([`tools/`](tools/)) | Mac | Registry, buyer's certificate, independent verifier, live dashboard (reads `/dev/odo/status` over ssh; green, amber for blocker or scaled feed, red once a refused write is signed) | |
 
 Each record is appended to `/data/cp` and `fsync`ed. `/data` is a QNX6 Power-Safe filesystem; the SD
 block driver runs with `commit=low` ([`d4-mounts.txt`](results/d4-mounts.txt)). Whether every
@@ -146,6 +146,7 @@ ssh qnxpi.local sudo sh cp/cp-run.sh start <mac-ip> <VIN>
 ssh qnxpi.local cat /dev/odo/chain > chain.bin
 tools/cp-registry.py --db reg.sqlite enroll chain.bin --vin <VIN>
 tools/cp-certificate.py chain.bin --db reg.sqlite -o certificate.html
+tools/cp-dash.py                                  # live status of the car in the terminal
 ```
 
 Wiring: Hall A (cluster feed, through the blocker switch) on GPIO 5 (header pin
@@ -161,7 +162,7 @@ Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
 |---|---|
 | `src/`, `include/` | QNX programs and the shared C core (record, chain, notary rules, ratio model) |
 | `host/` | C tests: tick simulation, chain, notary with a simulated two-sensor wheel |
-| `tools/` | Python: shared chain rules (`cpchain.py`), verifier, registry, certificate, tests |
+| `tools/` | Python: shared chain rules (`cpchain.py`), verifier, registry, certificate, explainer, dashboard, tests |
 | `scripts/` | Build, deploy and on-target scripts |
 | `pico/` | Pulse generator for the counting tests |
 | `docs/` | Record format, anchoring, milestones |
