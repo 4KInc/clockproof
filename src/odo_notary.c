@@ -1,0 +1,430 @@
+/*
+ * odo-notary: the QNX shell around the notary core (src/cp_notary.c).
+ *
+ *   odo-notary -V VIN [-d /data/cp] [-u um_per_tick] [-K] [-U user] [-A uplink_user]
+ *              [-c core] [-r prio] [-p period_ms]
+ *
+ * Start as root. It attaches /dev/odo/{km,status,chain} (needs the PATHSPACE
+ * ability), sets its runmask and priority, locks its memory, switches to the
+ * notary user (-U, default cpnotary), then denies and locks every procmgr
+ * ability. Only then does it open the key and the chain, so both belong to the
+ * notary user. -K creates a key on first run.
+ *
+ * Every 100 ms it reads /cp_ticks (mapped read-only: the sampler never waits
+ * for the notary) and feeds the core. Each refused write path on /dev/odo
+ * returns ODO_REFUSE_ERRNO and is signed as TAMPER_ATTEMPT with that errno.
+ * DCMD_ODO_ANCHOR is accepted only from the uplink user (-A, default cpuplink).
+ *
+ * Whether this start is in the same boot as the last record is decided by a
+ * shared-memory marker (/cp_notary_boot), which does not survive a reboot.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <pthread.h>
+#include <pwd.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/dispatch.h>
+#include <sys/iofunc.h>
+#include <sys/mman.h>
+#include <sys/neutrino.h>
+#include <sys/procmgr.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "cp_chain.h"
+#include "cp_notary.h"
+#include "cp_record.h"
+#include "cp_rt.h"
+#include "cp_shm.h"
+#include "odo_dcmd.h"
+
+#define BOOT_MARKER "/cp_notary_boot"
+
+enum { K_KM, K_STATUS, K_CHAIN };
+struct odo_attr { iofunc_attr_t attr; int kind; };
+
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static cp_chain_t C;
+static cp_notary_t N;
+static int ready;
+static const struct cp_ticks_shm *shm;
+static uid_t uplink_uid = (uid_t)-1;
+static int abilities_denied;
+static struct cp_ticks last_ticks;
+static uint8_t outbuf[65536];
+
+static void log_event(uint64_t before)
+{
+    /* Print the records the last call appended, except checkpoints. */
+    for (uint64_t s = before; s < C.n; s++) {
+        cp_record_t r;
+        if (cp_chain_read(&C, s, &r) == CP_OK && r.type != CP_CHECKPOINT)
+            fprintf(stderr, "odo-notary: seq %llu %s aux %u aux2 %llu km %.3f\n",
+                    (unsigned long long)r.seq, cp_type_name(r.type), r.aux,
+                    (unsigned long long)r.aux2, r.dist_mm / 1e6);
+    }
+}
+
+static void client(resmgr_context_t *ctp, pid_t *pid, uid_t *uid)
+{
+    struct _client_info *ci = NULL;
+    *pid = ctp->info.pid;
+    *uid = (uid_t)-1;
+    if (iofunc_client_info_ext(ctp, 0, &ci, 0) == EOK && ci) {
+        *uid = ci->cred.euid;
+        iofunc_client_info_ext_free(&ci);
+    }
+}
+
+/* Refuse a write path and sign it. Returns the errno given to the client. */
+static int refuse(resmgr_context_t *ctp, uint16_t path)
+{
+    pid_t pid;
+    uid_t uid;
+    client(ctp, &pid, &uid);
+    pthread_mutex_lock(&mu);
+    if (ready) {
+        uint64_t before = C.n;
+        if (cp_notary_tamper(&N, cp_now_ns(), (uint32_t)pid, (uint32_t)uid, path, ODO_REFUSE_ERRNO) != CP_OK)
+            fprintf(stderr, "odo-notary: could not sign TAMPER_ATTEMPT: %s\n", strerror(errno));
+        log_event(before);
+    }
+    pthread_mutex_unlock(&mu);
+    return ODO_REFUSE_ERRNO;
+}
+
+/* ---- connect handlers ---- */
+
+static int h_open(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra)
+{
+    if (msg->connect.ioflag & _IO_FLAG_WR)
+        return refuse(ctp, 1);
+    return iofunc_open_default(ctp, msg, handle, extra);
+}
+
+static int h_unlink(resmgr_context_t *ctp, io_unlink_t *msg, RESMGR_HANDLE_T *handle, void *reserved)
+{
+    return refuse(ctp, 4);
+}
+
+static int h_rename(resmgr_context_t *ctp, io_rename_t *msg, RESMGR_HANDLE_T *handle, io_rename_extra_t *extra)
+{
+    return refuse(ctp, 5);
+}
+
+/* ---- I/O handlers ---- */
+
+static int h_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 2); }
+static int h_space(resmgr_context_t *ctp, io_space_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 2); }
+static int h_chmod(resmgr_context_t *ctp, io_chmod_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 3); }
+static int h_chown(resmgr_context_t *ctp, io_chown_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 3); }
+static int h_utime(resmgr_context_t *ctp, io_utime_t *msg, RESMGR_OCB_T *ocb) { return refuse(ctp, 3); }
+
+static size_t status_json(char *b, size_t n)
+{
+    char hash[65];
+    for (int i = 0; i < 32; i++) snprintf(hash + 2 * i, 3, "%02x", C.last_hash[i]);
+    return (size_t)snprintf(b, n,
+        "{\"km\":%.3f,\"km_b\":%.3f,\"boot\":%llu,\"seq\":%llu,\"hash\":\"%s\",\"anchor\":%lld,"
+        "\"in_gap\":%d,\"blocker\":%d,\"scaled\":%d,\"ratio_ppm\":%u,\"model\":\"%s\",\"events\":%llu,"
+        "\"last_event\":\"%s\",\"tamper_suppressed\":%u,\"sampler_pid\":%u,\"sampler_late_max_ns\":%llu,"
+        "\"sampler_missed\":%llu,\"notary_uid\":%u,\"abilities_denied\":%d}\n",
+        N.um_a / 1e9, N.um_b / 1e9, (unsigned long long)N.boot_id, (unsigned long long)(C.n - 1), hash,
+        N.last_anchor == UINT64_MAX ? -1LL : (long long)N.last_anchor,
+        N.in_gap, N.blk_ab || N.blk_imu, N.scaled, N.last_ratio_ppm, N.cfg.model->source,
+        (unsigned long long)N.events, N.events ? cp_type_name(N.last_event) : "",
+        N.tamper_suppressed, last_ticks.sampler_pid, (unsigned long long)last_ticks.late_max_ns,
+        (unsigned long long)last_ticks.missed, (unsigned)getuid(), abilities_denied);
+}
+
+static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
+{
+    iofunc_ocb_t *ocb = (iofunc_ocb_t *)vocb;
+    int st = iofunc_read_verify(ctp, msg, ocb, NULL);
+    if (st != EOK) return st;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
+    struct odo_attr *a = (struct odo_attr *)ocb->attr;
+    size_t want = _IO_READ_GET_NBYTES(msg);
+    if (want > sizeof outbuf) want = sizeof outbuf;
+    ssize_t got = 0;
+
+    pthread_mutex_lock(&mu);
+    if (!ready) { pthread_mutex_unlock(&mu); return EAGAIN; }
+    if (a->kind == K_CHAIN) {
+        a->attr.nbytes = (off_t)cp_chain_export_size(&C);
+        got = cp_chain_export_read(&C, (uint64_t)ocb->offset, outbuf, want);
+    } else {
+        char text[1024];
+        size_t len = a->kind == K_KM
+            ? (size_t)snprintf(text, sizeof text, "%.3f\n", N.um_a / 1e9)
+            : status_json(text, sizeof text);
+        if (len >= sizeof text) len = sizeof text - 1;
+        a->attr.nbytes = (off_t)len;
+        if ((size_t)ocb->offset < len) {
+            got = (ssize_t)(len - (size_t)ocb->offset);
+            if ((size_t)got > want) got = (ssize_t)want;
+            memcpy(outbuf, text + ocb->offset, (size_t)got);
+        }
+    }
+    pthread_mutex_unlock(&mu);
+    if (got < 0) return EIO;
+    ocb->offset += got;
+    MsgReply(ctp->rcvid, got, outbuf, (size_t)got);
+    return _RESMGR_NOREPLY;
+}
+
+static int h_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
+{
+    int st = iofunc_devctl_default(ctp, msg, ocb);
+    if (st != (int)_RESMGR_DEFAULT) return st;
+    int e;
+    uint64_t before;
+    switch (msg->i.dcmd) {
+    case DCMD_ODO_CHECKPOINT:
+        pthread_mutex_lock(&mu);
+        before = C.n;
+        e = ready ? cp_notary_checkpoint(&N, cp_now_ns()) : CP_ERR_ARG;
+        pthread_mutex_unlock(&mu);
+        if (e != CP_OK) return ready ? EIO : EAGAIN;
+        break;
+    case DCMD_ODO_ANCHOR: {
+        pid_t pid;
+        uid_t uid;
+        client(ctp, &pid, &uid);
+        if (uid != uplink_uid) return refuse(ctp, 6);
+        if (msg->i.nbytes < sizeof(struct odo_anchor)) return EINVAL;
+        struct odo_anchor an;
+        memcpy(&an, _DEVCTL_DATA(msg->i), sizeof an);
+        pthread_mutex_lock(&mu);
+        before = C.n;
+        e = ready ? cp_notary_anchored(&N, cp_now_ns(), an.seq, an.recv_time) : CP_ERR_ARG;
+        if (e == CP_OK) log_event(before);
+        pthread_mutex_unlock(&mu);
+        if (e == CP_ERR_ARG) return ready ? EINVAL : EAGAIN;
+        if (e != CP_OK) return EIO;
+        break;
+    }
+    default:
+        return ENOTTY;
+    }
+    memset(&msg->o, 0, sizeof msg->o);
+    return _RESMGR_PTR(ctp, &msg->o, sizeof msg->o);
+}
+
+/* ---- sampler input ---- */
+
+static cp_obs_t observe(void)
+{
+    cp_obs_t o = { .motion_q15 = -1 };
+    if (!shm) shm = cp_shm_attach(CP_SHM_TICKS, sizeof *shm, 0);
+    if (!shm) return o;
+    struct cp_ticks t;
+    uint64_t now = cp_now_ns();
+    if (!cp_ticks_read(&shm->ticks, &t, 100)) return o;
+    last_ticks = t;
+    o.ticks_a = t.ticks_a;
+    o.ticks_b = t.ticks_b;
+    o.sampler_pid = t.sampler_pid;
+    o.stale_ns = now > t.mono_ns ? now - t.mono_ns : 0;
+    o.ok = atomic_load(&((struct cp_ticks_shm *)shm)->hdr.pid) != 0 && o.stale_ns < CP_STALE_NS;
+    return o;
+}
+
+static void *rule_thread(void *arg)
+{
+    uint64_t period = (uint64_t)(uintptr_t)arg;
+    struct timespec next;
+    clock_gettime(CLOCK_MONOTONIC, &next);
+    for (;;) {
+        next.tv_nsec += (long)period;
+        while (next.tv_nsec >= 1000000000L) { next.tv_nsec -= 1000000000L; next.tv_sec++; }
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+        cp_obs_t o = observe();
+        pthread_mutex_lock(&mu);
+        uint64_t before = C.n;
+        int e = cp_notary_step(&N, cp_now_ns(), &o);
+        log_event(before);
+        pthread_mutex_unlock(&mu);
+        if (e != CP_OK) {
+            fprintf(stderr, "odo-notary: append failed (%d): %s; exiting so the restart is signed as a GAP\n",
+                    e, strerror(errno));
+            exit(1);
+        }
+    }
+    return NULL;
+}
+
+static void *signal_thread(void *arg)
+{
+    sigset_t *set = arg;
+    int sig;
+    sigwait(set, &sig);
+    pthread_mutex_lock(&mu);
+    if (ready) {
+        uint64_t before = C.n;
+        if (cp_notary_shutdown(&N, cp_now_ns()) == CP_OK) log_event(before);
+        cp_chain_close(&C);
+    }
+    fprintf(stderr, "odo-notary: signal %d, SHUTDOWN signed, exiting\n", sig);
+    exit(0);
+}
+
+/* ---- privileges ---- */
+
+static int switch_user(const char *name)
+{
+    struct passwd *pw = getpwnam(name);
+    if (!pw) { fprintf(stderr, "odo-notary: no user %s\n", name); return -1; }
+    if (setgroups(0, NULL) != 0 || setgid(pw->pw_gid) != 0 || setuid(pw->pw_uid) != 0) {
+        perror("odo-notary: switch user");
+        return -1;
+    }
+    return 0;
+}
+
+/* Deny and lock every ability, root and non-root. Returns the number denied. */
+static int drop_abilities(void)
+{
+    int k = 0;
+    for (unsigned id = 0; id < 128; id++)
+        if (procmgr_ability(0, PROCMGR_ADN_ROOT | PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY |
+                               PROCMGR_AOP_LOCK | id, PROCMGR_AID_EOL) == EOK)
+            k++;
+    return k;
+}
+
+static void usage(void)
+{
+    fprintf(stderr, "usage: odo-notary -V VIN [-d dir] [-u um_per_tick] [-K] [-U user] [-A uplink_user]\n"
+                    "                  [-c core] [-r prio] [-p period_ms]\n");
+    exit(2);
+}
+
+int main(int argc, char **argv)
+{
+    const char *dir = "/data/cp", *vin = NULL, *user = "cpnotary", *uplink = "cpuplink";
+    unsigned um = 50000, core = 2, period_ms = 100;
+    int prio = 40, create = 0, opt;
+    while ((opt = getopt(argc, argv, "V:d:u:KU:A:c:r:p:")) != -1) {
+        switch (opt) {
+        case 'V': vin = optarg; break;
+        case 'd': dir = optarg; break;
+        case 'u': um = (unsigned)strtoul(optarg, NULL, 0); break;
+        case 'K': create = 1; break;
+        case 'U': user = optarg; break;
+        case 'A': uplink = optarg; break;
+        case 'c': core = (unsigned)strtoul(optarg, NULL, 0); break;
+        case 'r': prio = atoi(optarg); break;
+        case 'p': period_ms = (unsigned)strtoul(optarg, NULL, 0); break;
+        default: usage();
+        }
+    }
+    if (!vin || !um || !period_ms) usage();
+    struct passwd *up = getpwnam(uplink);
+    if (up) uplink_uid = up->pw_uid;
+    else fprintf(stderr, "odo-notary: no user %s: anchors will be refused\n", uplink);
+
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, SIGTERM);
+    sigaddset(&set, SIGINT);
+    pthread_sigmask(SIG_BLOCK, &set, NULL);
+
+    /* 1. As root: pathnames, runmask, priority, memory lock. */
+    dispatch_t *dpp = dispatch_create_channel(-1, DISPATCH_FLAG_NOLOCK);
+    if (!dpp) { perror("odo-notary: dispatch"); return 1; }
+    resmgr_attr_t rattr;
+    memset(&rattr, 0, sizeof rattr);
+    rattr.nparts_max = 1;
+    rattr.msg_max_size = 2048;
+    static resmgr_connect_funcs_t cf;
+    static resmgr_io_funcs_t iof;
+    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cf, _RESMGR_IO_NFUNCS, &iof);
+    cf.open = h_open;
+    cf.unlink = h_unlink;
+    cf.rename = h_rename;
+    iof.read = h_read;
+    iof.write = h_write;
+    iof.devctl = h_devctl;
+    iof.chmod = h_chmod;
+    iof.chown = h_chown;
+    iof.utime = h_utime;
+    iof.space = h_space;
+    static struct odo_attr attrs[3];
+    const char *paths[3] = { ODO_KM, ODO_STATUS, ODO_CHAIN };
+    for (int i = 0; i < 3; i++) {
+        iofunc_attr_init(&attrs[i].attr, S_IFREG | 0444, NULL, NULL);
+        attrs[i].kind = i;
+        if (resmgr_attach(dpp, &rattr, paths[i], _FTYPE_ANY, 0, &cf, &iof, &attrs[i].attr) == -1) {
+            fprintf(stderr, "odo-notary: attach %s: %s\n", paths[i], strerror(errno));
+            return 1;
+        }
+    }
+    if (cp_rt_pin_core(core) != 0) { perror("odo-notary: runmask"); return 1; }
+    if (cp_rt_fifo(prio) != 0) { perror("odo-notary: SCHED_FIFO"); return 1; }
+    if (cp_rt_lock_memory(65536) != 0) { perror("odo-notary: mlockall"); return 1; }
+
+    /* 2. Become the notary user; give up every ability for good. */
+    if (getuid() == 0 && switch_user(user) != 0) return 1;
+    abilities_denied = drop_abilities();
+    fprintf(stderr, "odo-notary: running as uid %u gid %u; %d abilities denied and locked\n",
+            (unsigned)getuid(), (unsigned)getgid(), abilities_denied);
+
+    /* 3. Key and chain, as the notary user. */
+    umask(077);
+    uint8_t sk[CP_SK_SIZE], pk[CP_PK_SIZE];
+    int e = cp_key_load(dir, create, sk, pk);
+    if (e != CP_OK) { fprintf(stderr, "odo-notary: key in %s: %d (%s)\n", dir, e, strerror(errno)); return 1; }
+    cp_open_info_t info;
+    e = cp_chain_open(&C, dir, sk, pk, &info);
+    memset(sk, 0, sizeof sk);
+    if (e != CP_OK) { fprintf(stderr, "odo-notary: chain in %s: %d (%s)\n", dir, e, strerror(errno)); return 1; }
+    if (info.dropped_bytes)
+        fprintf(stderr, "odo-notary: removed %llu bytes of unconfirmed tail\n", (unsigned long long)info.dropped_bytes);
+
+    int mfd = shm_open(BOOT_MARKER, O_RDWR | O_CREAT, 0600);
+    uint64_t *marker = NULL;
+    if (mfd >= 0 && ftruncate(mfd, sizeof *marker) == 0)
+        marker = mmap(NULL, sizeof *marker, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0);
+    if (marker == MAP_FAILED) marker = NULL;
+    int same_boot = marker && C.n && *marker == C.last.boot_id;
+
+    cp_notary_cfg_t cfg;
+    cp_notary_cfg_default(&cfg);
+    cfg.vin = vin;
+    cfg.um_per_tick = um;
+    cp_obs_t o = observe();
+    pthread_mutex_lock(&mu);
+    uint64_t before = C.n;
+    e = cp_notary_start(&N, &C, &cfg, cp_now_ns(), same_boot, &o);
+    if (e == CP_OK) {
+        log_event(before);
+        if (marker) *marker = N.boot_id;
+        ready = 1;
+    }
+    pthread_mutex_unlock(&mu);
+    if (e != CP_OK) {
+        fprintf(stderr, "odo-notary: start refused (%d)%s\n", e,
+                e == CP_ERR_ARG ? ": VIN does not match this chain's device" : "");
+        return 1;
+    }
+    fprintf(stderr, "odo-notary: chain %llu records, boot %llu (%s), %.3f km, model: %s\n",
+            (unsigned long long)C.n, (unsigned long long)N.boot_id, same_boot ? "same boot" : "new boot",
+            N.um_a / 1e9, cfg.model->source);
+
+    /* 4. Threads: rules every period, signals; this thread serves /dev/odo. */
+    pthread_t t;
+    pthread_create(&t, NULL, signal_thread, &set);
+    pthread_create(&t, NULL, rule_thread, (void *)(uintptr_t)(period_ms * 1000000ull));
+    dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+    for (;;) {
+        dispatch_context_t *c = dispatch_block(ctp);
+        if (c) dispatch_handler(c);
+    }
+}
