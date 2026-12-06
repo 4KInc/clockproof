@@ -17,7 +17,8 @@ void cp_record_pack_body(const cp_record_t *r, uint8_t b[CP_BODY_SIZE])
 {
     memset(b, 0, CP_BODY_SIZE);
     put32(b + 0, CP_REC_MAGIC);
-    put16(b + 4, CP_REC_VERSION);
+    uint16_t version = r->version ? r->version : CP_REC_VERSION;
+    put16(b + 4, version);
     put16(b + 6, r->type);
     put64(b + 8, r->seq);
     put64(b + 16, r->boot_id);
@@ -31,7 +32,8 @@ void cp_record_pack_body(const cp_record_t *r, uint8_t b[CP_BODY_SIZE])
     put32(b + 68, r->aux);
     put64(b + 72, r->aux2);
     memcpy(b + 80, r->prev_hash, CP_HASH_SIZE);
-    /* 112..127 reserved, zero */
+    if (version >= 2)
+        memcpy(b + 112, r->device_id, CP_DEVICE_ID_SIZE); /* v1: reserved, zero */
 }
 
 void cp_record_pack(const cp_record_t *r, uint8_t out[CP_REC_SIZE])
@@ -43,11 +45,14 @@ void cp_record_pack(const cp_record_t *r, uint8_t out[CP_REC_SIZE])
 int cp_record_unpack(const uint8_t b[CP_REC_SIZE], cp_record_t *r)
 {
     memset(r, 0, sizeof *r);
-    if (get32(b + 0) != CP_REC_MAGIC || get16(b + 4) != CP_REC_VERSION)
+    uint16_t version = get16(b + 4);
+    if (get32(b + 0) != CP_REC_MAGIC || version < 1 || version > CP_REC_VERSION)
         return -1;
-    for (int i = 112; i < 128; i++)
-        if (b[i] != 0)
-            return -1;
+    if (version == 1)
+        for (int i = 112; i < 128; i++)
+            if (b[i] != 0)
+                return -1;
+    r->version = version;
     r->type = get16(b + 6);
     r->seq = get64(b + 8);
     r->boot_id = get64(b + 16);
@@ -61,6 +66,8 @@ int cp_record_unpack(const uint8_t b[CP_REC_SIZE], cp_record_t *r)
     r->aux = get32(b + 68);
     r->aux2 = get64(b + 72);
     memcpy(r->prev_hash, b + 80, CP_HASH_SIZE);
+    if (version >= 2)
+        memcpy(r->device_id, b + 112, CP_DEVICE_ID_SIZE);
     memcpy(r->sig, b + CP_BODY_SIZE, CP_SIG_SIZE);
     return 0;
 }
@@ -91,7 +98,7 @@ const char *cp_type_name(uint16_t t)
     static const char *names[] = {
         "?", "GENESIS", "CHECKPOINT", "GAP", "RESUME", "POWERLOSS", "SHUTDOWN",
         "TAMPER_ATTEMPT", "BLOCKER_SUSPECT", "SENSOR_MISMATCH", "CONFIG", "BOOT",
-        "BLOCKER_CLEAR",
+        "BLOCKER_CLEAR", "ANCHORED", "COUNTER_RESET", "SCALED_FEED", "SCALED_FEED_CLEAR",
     };
     return t <= CP_TYPE_MAX ? names[t] : "?";
 }
@@ -105,4 +112,13 @@ uint32_t cp_crc32(const uint8_t *p, size_t n)
             c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
     }
     return c ^ 0xFFFFFFFFu;
+}
+
+void cp_device_id(const char *vin, uint8_t id[CP_DEVICE_ID_SIZE])
+{
+    crypto_blake2b_ctx ctx;
+    crypto_blake2b_init(&ctx, CP_DEVICE_ID_SIZE);
+    crypto_blake2b_update(&ctx, (const uint8_t *)"CPDEV1:", 7);
+    crypto_blake2b_update(&ctx, (const uint8_t *)vin, strlen(vin));
+    crypto_blake2b_final(&ctx, id);
 }

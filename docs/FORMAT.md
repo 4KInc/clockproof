@@ -1,4 +1,8 @@
-# Clockproof on-disk and export formats (version 1)
+# Clockproof on-disk and export formats
+
+**Current format: version 2.** The notary writes only version 2. The Mac tools
+(`tools/cpchain.py`) still read and explain version 1 chains. A chain never
+mixes versions.
 
 All integers are little-endian. All sizes are bytes.
 
@@ -9,62 +13,92 @@ A record is a 128-byte **body** followed by a 64-byte **signature**.
 | Offset | Size | Field | Meaning |
 |---:|---:|---|---|
 | 0 | 4 | `magic` | `0x46525043` (the ASCII bytes `CPRF`) |
-| 4 | 2 | `version` | `1` |
+| 4 | 2 | `version` | `2` (or `1` for old chains) |
 | 6 | 2 | `type` | Record type, see below |
 | 8 | 8 | `seq` | 0 for GENESIS, then +1 for each record. No gaps |
 | 16 | 8 | `boot_id` | Boot counter: 1 at GENESIS, +1 for each notary start after a reboot |
 | 24 | 8 | `mono_ns` | `CLOCK_MONOTONIC` time when the record was made (resets each boot) |
-| 32 | 8 | `ticks_a` | Sampler's raw count of source A (cluster feed) this boot |
-| 40 | 8 | `ticks_b` | Sampler's raw count of source B (ABS witness) this boot |
+| 32 | 8 | `ticks_a` | Sampler's raw count of source A (cluster feed) |
+| 40 | 8 | `ticks_b` | Sampler's raw count of source B (ABS witness) |
 | 48 | 8 | `dist_mm` | **Odometer**: total A distance in mm since GENESIS. Never decreases |
-| 56 | 8 | `dist_b_mm` | Total B distance in mm since GENESIS (witness) |
+| 56 | 8 | `dist_b_mm` | Total B distance in mm since GENESIS (witness). Never decreases |
 | 64 | 2 | `motion_q15` | P(moving) from the IMU classifier, Q15 (`32767` = 1.0); `-1` if no IMU |
 | 66 | 2 | `flags` | Bit flags, see below |
 | 68 | 4 | `aux` | Type-specific (see below) |
 | 72 | 8 | `aux2` | Type-specific (see below) |
-| 80 | 32 | `prev_hash` | `hash` of the previous record; all zeros in GENESIS |
-| 112 | 16 | `reserved` | Must be zero |
+| 80 | 32 | `prev_hash` | `hash` of the previous record. **v2 GENESIS: the device's Ed25519 public key.** v1 GENESIS: zeros |
+| 112 | 16 | `device_id` | **v2:** the device ID, identical in every record. v1: reserved, zero |
 | 128 | 64 | `sig` | Ed25519 (RFC 8032, SHA-512) signature over bytes 0–127 |
 
 **Hash:** `hash(record) = BLAKE2b-256(body)`, the 128-byte body only, unkeyed.
 The signature covers the body, the body contains `prev_hash`, and so every
 signature also commits to the whole history before it.
 
+### Device identity (v2)
+
+`device_id = BLAKE2b-128("CPDEV1:" || VIN)`, where the VIN (or any vehicle
+identifier string) is configured on the device. The 16 bytes are the hash
+output with digest length 16 (Python: `hashlib.blake2b(..., digest_size=16)`;
+Monocypher: `crypto_blake2b_init(ctx, 16)`). Test vector:
+`"CLOCKPROOF-DEMO-0001"` → `50919236885f866dc87b144f46db95ad`.
+
+A v2 GENESIS names its own public key in `prev_hash`, so the first record
+binds the device ID to the key. The registry enrolls that pair
+(`tools/cp-registry.py enroll`).
+
 ### Types
 
-| Value | Name | `aux` | `aux2` |
-|---:|---|---|---|
-| 1 | `GENESIS` | 0 | `um_per_tick` (µm of travel per tick of A and B) |
-| 2 | `CHECKPOINT` | 0 | 0 |
-| 3 | `GAP` | reason (1 = sampler heartbeat stale, 2 = notary restart) | gap length in ns, if known |
-| 4 | `RESUME` | reason of the GAP it closes | 0 |
-| 5 | `POWERLOSS` | 0 | `seq` of the last record of the previous boot |
-| 6 | `SHUTDOWN` | 0 | 0 |
-| 7 | `TAMPER_ATTEMPT` | client pid | `uid` in the low 32 bits, write path in the high 32 (1 open-for-write, 2 write, 3 chmod, 4 unlink, 5 rename, 6 devctl) |
-| 8 | `BLOCKER_SUSPECT` | source (1 = AB, 2 = IMU) | mm driven by B since A stopped |
-| 9 | `SENSOR_MISMATCH` | mismatch in 0.1 % units | 0 |
-| 10 | `CONFIG` | 0 | new `um_per_tick` |
-| 11 | `BOOT` | 0 | `seq` of the previous SHUTDOWN |
-| 12 | `BLOCKER_CLEAR` | source | mm B drove, not counted by A, during the episode |
+| Value | Name | Since | `aux` | `aux2` |
+|---:|---|---|---|---|
+| 1 | `GENESIS` | v1 | 0 | `um_per_tick` (µm of travel per tick of A and B) |
+| 2 | `CHECKPOINT` | v1 | 0 | 0 |
+| 3 | `GAP` | v1 | reason (1 = sampler heartbeat stale, 2 = notary restart) | gap length in ns, if known |
+| 4 | `RESUME` | v1 | reason of the GAP it closes | 0 |
+| 5 | `POWERLOSS` | v1 | 0 | `seq` of the last record of the previous boot |
+| 6 | `SHUTDOWN` | v1 | 0 | 0 |
+| 7 | `TAMPER_ATTEMPT` | v1 | client pid | v2: `uid` (bits 0–31), write path (bits 32–47: 1 open-for-write, 2 write, 3 chmod, 4 unlink, 5 rename, 6 devctl), **errno returned to the client** (bits 48–63, QNX numbering). v1: uid and path only |
+| 8 | `BLOCKER_SUSPECT` | v1 | source (1 = AB, 2 = IMU) | mm driven by B since A stopped |
+| 9 | `SENSOR_MISMATCH` | v1 | v2: A/B ratio in ppm (A **ahead** of B beyond tolerance). v1: mismatch in 0.1 % units | 0 |
+| 10 | `CONFIG` | v1 | 0 | new `um_per_tick` |
+| 11 | `BOOT` | v1 | 0 | `seq` of the previous SHUTDOWN |
+| 12 | `BLOCKER_CLEAR` | v1 | source | mm B drove, not counted by A, during the episode |
+| 13 | `ANCHORED` | v2 | registry receive time, Unix seconds **as reported by the registry** | `seq` the registry acknowledged |
+| 14 | `COUNTER_RESET` | v2 | channels that went backwards (bit 0 A, bit 1 B) | pid of the restarted sampler |
+| 15 | `SCALED_FEED` | v2 | A/B ratio in ppm over the window | window length in mm of B (bits 0–31), mm not counted by A in that window (bits 32–63) |
+| 16 | `SCALED_FEED_CLEAR` | v2 | A/B ratio in ppm over the whole episode | mm driven (by B) and not counted by A during the episode |
 
 ### Flags
 - bit 0 `FLAG_BLOCKER_ACTIVE`: a BLOCKER_SUSPECT episode is open.
 - bit 1 `FLAG_NO_IMU`: the IMU was not available.
+- bit 2 `FLAG_SCALED_ACTIVE` (v2): a SCALED_FEED episode is open.
 - other bits must be zero.
 
 ## Chain rules (what the verifier checks)
 
-1. Record 0 is `GENESIS`, with `seq 0`, `boot_id 1`, and an all-zero `prev_hash`.
+1. Record 0 is `GENESIS`, with `seq 0` and `boot_id 1`.
+   v2: its `prev_hash` is the public key the chain is checked against.
+   v1: its `prev_hash` is all zeros.
 2. For every record after it: `seq = prev.seq + 1`, and `prev_hash = hash(prev)`.
 3. Every signature is valid for the one trusted public key.
-4. `dist_mm` and `dist_b_mm` never decrease.
-5. `boot_id` never decreases, and increases by exactly 1 when it changes.
+4. Every record has the same `version`. v2: every record has the same, non-zero
+   `device_id`. v1: bytes 112–127 are zero.
+5. `dist_mm` and `dist_b_mm` never decrease.
+6. `boot_id` never decreases, and increases by exactly 1 when it changes.
    The first record of a new boot is `BOOT` if the previous boot ended with
-   `SHUTDOWN`, otherwise `POWERLOSS`. Any other record type there is an error.
-6. Within one boot: `mono_ns`, `ticks_a` and `ticks_b` never decrease.
-7. `magic`, `version`, `reserved` and unknown flag bits are checked.
+   `SHUTDOWN`, otherwise `POWERLOSS`, and its `aux2` is the previous record's `seq`.
+   `BOOT` and `POWERLOSS` appear nowhere else.
+7. Within one boot, `mono_ns` never decreases. `ticks_a` and `ticks_b` never
+   decrease **except at a `COUNTER_RESET` record**, which is where the notary
+   signs that the sampler's counters went backwards (v2).
+8. `ANCHORED` (v2) names an earlier `seq`, and each `ANCHORED` names a higher
+   `seq` than the one before it.
+9. `magic`, `version`, the type (v1 types 1–12 only) and unknown flag bits are checked.
 
 A failure is reported with the `seq` (index) of the first bad record.
+
+**What the chain alone cannot show:** that it is the *latest* chain. A copy of
+an older, valid chain (for example a restored card image) passes every rule
+above. That is what the registry's anchors are for (see the README).
 
 ## Chain file on the Pi: `/data/cp/chain.log`
 
@@ -88,7 +122,8 @@ Written alternately (even head counter → A, odd → B), each followed by `fsyn
 **On boot:** take the valid head with the highest `counter`. If the chain file
 holds a record at `seq` whose hash matches, any whole records after it are kept
 if they still chain and verify (they were written but the head wasn't), and a
-partial trailing record is truncated. Then append `BOOT` or `POWERLOSS`.
+partial or non-conforming trailing record is truncated. A chain whose GENESIS
+is version 1 is never extended (`CP_ERR_VERSION`). Then append `BOOT` or `POWERLOSS`.
 
 ## Export (`/dev/odo/chain`, `chain.bin`)
 
@@ -99,4 +134,5 @@ partial trailing record is truncated. Then append `BOOT` or `POWERLOSS`.
 | 40 | 192 × N | records, from GENESIS |
 
 The embedded key is for convenience only. The verifier trusts the public key
-given on its command line and reports a mismatch with the embedded one.
+given on its command line (or, for v2 without one, the key GENESIS names, and
+says so), and reports a mismatch with the embedded one.

@@ -17,6 +17,7 @@ enum {
     CP_ERR_CORRUPT = -2,  /* chain does not match its head: refuse, keep the evidence */
     CP_ERR_KEY = -3,      /* key file missing, wrong size, or doesn't match key.pub */
     CP_ERR_ARG = -4,
+    CP_ERR_VERSION = -5,  /* chain on disk is an older format: never extended */
 };
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
     char     dir[256];
     uint8_t  sk[CP_SK_SIZE];
     uint8_t  pk[CP_PK_SIZE];
+    uint8_t  device_id[CP_DEVICE_ID_SIZE]; /* from GENESIS; set by the caller before writing GENESIS */
     uint64_t n;                /* records in the chain = next seq */
     uint64_t head_counter;     /* counter for the next head write */
     cp_record_t last;          /* valid when n > 0 */
@@ -49,9 +51,10 @@ int cp_chain_open(cp_chain_t *c, const char *dir,
                   const uint8_t sk[CP_SK_SIZE], const uint8_t pk[CP_PK_SIZE],
                   cp_open_info_t *info);
 
-/* Fill in seq and prev_hash, sign, append, fsync, then write the next head and
- * fsync. The caller fills the content fields. On success *r holds the signed
- * record as written. */
+/* Fill in version, seq, prev_hash and device_id, sign, append, fsync, then
+ * write the next head and fsync. The caller fills the content fields. For
+ * GENESIS (n == 0) prev_hash is the public key and c->device_id must be set.
+ * On success *r holds the signed record as written. */
 int cp_chain_append(cp_chain_t *c, cp_record_t *r);
 
 /* Size of the export stream: "CLKPRF01" + public key + all records. */

@@ -18,6 +18,8 @@
 #include "monocypher-ed25519.h"
 
 static int failures, checks;
+/* BLAKE2b-128("CPDEV1:CLOCKPROOF-DEMO-0001"), from Python hashlib (tools/test_verify.py). */
+#define DEVICE_ID_VECTOR "50919236885f866dc87b144f46db95ad"
 #define CHECK(cond) do { checks++; if (!(cond)) { failures++; \
     fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
@@ -63,10 +65,14 @@ typedef struct {
     uint64_t boot_id, mono, ta, tb, base_mm, base_b_mm, um_per_tick;
 } sim_t;
 
+#define DEMO_VIN "CLOCKPROOF-DEMO-0001"
+
 static int emit(sim_t *s, uint16_t type, uint32_t aux, uint64_t aux2, uint16_t flags)
 {
     cp_record_t r;
     memset(&r, 0, sizeof r);
+    if (s->c.n == 0)
+        cp_device_id(DEMO_VIN, s->c.device_id);
     r.type = type;
     r.boot_id = s->boot_id;
     r.mono_ns = s->mono;
@@ -111,20 +117,41 @@ static void test_record_roundtrip(void)
     r.ticks_a = 1000; r.ticks_b = 1001; r.dist_mm = 0x0102030405060708ull; r.dist_b_mm = 99;
     r.motion_q15 = -1; r.flags = 3; r.aux = 0xdeadbeef; r.aux2 = 0xfeedfacecafebeefull;
     memset(r.prev_hash, 0xab, sizeof r.prev_hash);
+    memset(r.device_id, 0x5a, sizeof r.device_id);
     cp_record_sign(&r, sk);
     cp_record_pack(&r, buf);
 
     CHECK(buf[0] == 'C' && buf[1] == 'P' && buf[2] == 'R' && buf[3] == 'F');
+    CHECK(buf[4] == CP_REC_VERSION && buf[5] == 0);
+    CHECK(buf[112] == 0x5a && buf[127] == 0x5a); /* device ID in bytes 112..127 */
     CHECK(buf[48] == 0x08 && buf[55] == 0x01); /* little-endian dist_mm */
     CHECK(cp_record_unpack(buf, &u) == 0);
+    r.version = CP_REC_VERSION; /* unpack reports the version it read */
     CHECK(memcmp(&r, &u, sizeof r) == 0);
     CHECK(cp_record_check(&u, pk) == 0);
 
     u.dist_mm++;
     CHECK(cp_record_check(&u, pk) != 0);
 
-    buf[120] = 1; /* reserved */
+    /* Version 1 records are still read, and their reserved bytes must be zero. */
+    r.version = 1;
+    cp_record_sign(&r, sk);
+    cp_record_pack(&r, buf);
+    CHECK(buf[4] == 1 && buf[112] == 0);
+    CHECK(cp_record_unpack(buf, &u) == 0 && u.version == 1 && cp_record_check(&u, pk) == 0);
+    buf[120] = 1;
     CHECK(cp_record_unpack(buf, &u) != 0);
+    buf[120] = 0;
+    buf[4] = 3; /* unknown future version */
+    CHECK(cp_record_unpack(buf, &u) != 0);
+
+    /* Device ID vector, cross-checked in tools/test_verify.py. */
+    uint8_t id[CP_DEVICE_ID_SIZE];
+    cp_device_id("CLOCKPROOF-DEMO-0001", id);
+    char hex[33];
+    for (int i = 0; i < 16; i++) snprintf(hex + 2 * i, 3, "%02x", id[i]);
+    printf("device id vector: %s\n", hex);
+    CHECK(strcmp(hex, DEVICE_ID_VECTOR) == 0);
 
     CHECK(cp_crc32((const uint8_t *)"123456789", 9) == 0xCBF43926u);
 }
@@ -165,6 +192,7 @@ static void test_chain_recovery(void)
     CHECK(cp_chain_open(&s.c, dir, sk, pk, &info) == CP_OK);
     CHECK(info.records == 0 && !info.head_valid);
     CHECK(emit(&s, CP_GENESIS, 0, s.um_per_tick, 0) == CP_OK);
+    CHECK(memcmp(s.c.last.prev_hash, pk, 32) == 0); /* GENESIS names its own key */
     for (int i = 0; i < 20; i++) { drive(&s, 250, 250, 10000000000ull); CHECK(emit(&s, CP_CHECKPOINT, 0, 0, 0) == CP_OK); }
     CHECK(s.c.n == 21);
     CHECK(s.c.last.dist_mm == 20 * 250 * 400);
@@ -231,6 +259,77 @@ static void test_chain_recovery(void)
     rm_dir(dir);
 }
 
+
+static void test_v2_rules(void)
+{
+    char dir[] = "/tmp/cptest.XXXXXX";
+    mkdtemp_or_die(dir);
+    uint8_t sk[64], pk[32], buf[CP_REC_SIZE];
+    CHECK(cp_key_load(dir, 1, sk, pk) == CP_OK);
+    cp_chain_t c;
+    CHECK(cp_chain_open(&c, dir, sk, pk, NULL) == CP_OK);
+
+    /* No device ID set: GENESIS is refused. A non-GENESIS first record is refused. */
+    cp_record_t r;
+    memset(&r, 0, sizeof r);
+    r.type = CP_GENESIS;
+    r.boot_id = 1;
+    CHECK(cp_chain_append(&c, &r) == CP_ERR_ARG);
+    cp_device_id("TEST-VIN", c.device_id);
+    r.type = CP_CHECKPOINT;
+    CHECK(cp_chain_append(&c, &r) == CP_ERR_ARG);
+    r.type = CP_GENESIS;
+    CHECK(cp_chain_append(&c, &r) == CP_OK && r.version == CP_REC_VERSION);
+    CHECK(memcmp(r.prev_hash, pk, 32) == 0);
+    memset(&r, 0, sizeof r);
+    r.type = CP_CHECKPOINT;
+    r.boot_id = 1;
+    CHECK(cp_chain_append(&c, &r) == CP_OK);
+    cp_chain_close(&c);
+
+    /* Device ID survives a reopen. */
+    uint8_t want[CP_DEVICE_ID_SIZE];
+    cp_device_id("TEST-VIN", want);
+    CHECK(cp_chain_open(&c, dir, sk, pk, NULL) == CP_OK && memcmp(c.device_id, want, 16) == 0);
+
+    /* A correctly signed and chained record claiming another device ID, appended
+     * past the head, is not accepted as part of the chain: it is cut off. */
+    memset(&r, 0, sizeof r);
+    r.version = CP_REC_VERSION;
+    r.type = CP_CHECKPOINT;
+    r.seq = c.n;
+    r.boot_id = 1;
+    memcpy(r.prev_hash, c.last_hash, 32);
+    cp_device_id("OTHER-VIN", r.device_id);
+    cp_record_sign(&r, sk);
+    cp_record_pack(&r, buf);
+    CHECK(pwrite(c.fd, buf, sizeof buf, (off_t)(c.n * CP_REC_SIZE)) == (ssize_t)sizeof buf);
+    cp_chain_close(&c);
+    cp_open_info_t info;
+    CHECK(cp_chain_open(&c, dir, sk, pk, &info) == CP_OK && info.records == 2 && info.dropped_bytes == CP_REC_SIZE);
+    cp_chain_close(&c);
+    rm_dir(dir);
+
+    /* A v1 chain on disk is never extended. */
+    mkdtemp_or_die(dir);
+    CHECK(cp_key_load(dir, 1, sk, pk) == CP_OK);
+    memset(&r, 0, sizeof r);
+    r.version = 1;
+    r.type = CP_GENESIS;
+    r.boot_id = 1;
+    cp_record_sign(&r, sk);
+    cp_record_pack(&r, buf);
+    {
+        char p[512];
+        snprintf(p, sizeof p, "%s/chain.log", dir);
+        int fd = open(p, O_WRONLY | O_CREAT, 0644);
+        CHECK(fd >= 0 && write(fd, buf, sizeof buf) == (ssize_t)sizeof buf);
+        close(fd);
+    }
+    CHECK(cp_chain_open(&c, dir, sk, pk, NULL) == CP_ERR_VERSION);
+    rm_dir(dir);
+}
+
 static void test_export(void)
 {
     char dir[] = "/tmp/cptest.XXXXXX";
@@ -278,7 +377,8 @@ static int mkdemo(const char *dir, const char *out)
     emit(&s, CP_GENESIS, 0, s.um_per_tick, 0);
     for (int i = 0; i < 6; i++) { drive(&s, 200, 200, T); emit(&s, CP_CHECKPOINT, 0, 0, 0); }
     /* Rollback attempt over the diagnostic port. */
-    emit(&s, CP_TAMPER_ATTEMPT, 4242, (2ull << 32) | 1001, 0);
+    /* Synthetic demo values: pid 4242, uid 1001, write path 2, errno 1 (EPERM on QNX). */
+    emit(&s, CP_TAMPER_ATTEMPT, 4242, CP_TAMPER_AUX2(1001, 2, 1), 0);
     for (int i = 0; i < 3; i++) { drive(&s, 200, 200, T); emit(&s, CP_CHECKPOINT, 0, 0, 0); }
     /* Blocker: A stops, B keeps going. */
     drive(&s, 0, 8, 2000000000ull);
@@ -322,6 +422,7 @@ int main(int argc, char **argv)
     test_record_roundtrip();
     test_key();
     test_chain_recovery();
+    test_v2_rules();
     test_export();
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

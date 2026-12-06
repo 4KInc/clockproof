@@ -189,11 +189,23 @@ int cp_chain_open(cp_chain_t *c, const char *dir,
     uint64_t whole = (uint64_t)st.st_size / CP_REC_SIZE, n = 0;
     uint8_t buf[CP_REC_SIZE], prev[CP_HASH_SIZE] = {0}, h[CP_HASH_SIZE];
     cp_record_t r, last;
+    memset(&last, 0, sizeof last);
     int head_matched = 0;
     for (; n < whole; n++) {
         if (read_full(fd, buf, sizeof buf, (off_t)(n * CP_REC_SIZE)) != 0) { close(fd); return CP_ERR_IO; }
-        if (cp_record_unpack(buf, &r) != 0 || r.seq != n ||
-            memcmp(r.prev_hash, prev, sizeof prev) != 0 || cp_record_check(&r, pk) != 0)
+        if (cp_record_unpack(buf, &r) != 0)
+            break;
+        if (r.version != CP_REC_VERSION) {
+            if (n == 0) { close(fd); return CP_ERR_VERSION; }
+            break;
+        }
+        /* v2 GENESIS names the key that signs the chain; every later record
+         * points at its predecessor and carries the same device ID. */
+        const uint8_t *want_prev = n == 0 ? pk : prev;
+        if (r.seq != n || memcmp(r.prev_hash, want_prev, CP_HASH_SIZE) != 0 ||
+            (n == 0 && r.type != CP_GENESIS) ||
+            (n > 0 && memcmp(r.device_id, last.device_id, CP_DEVICE_ID_SIZE) != 0) ||
+            cp_record_check(&r, pk) != 0)
             break;
         cp_record_hash(&r, h);
         if (best && r.seq == best->seq) {
@@ -214,7 +226,11 @@ int cp_chain_open(cp_chain_t *c, const char *dir,
 
     c->fd = fd;
     c->n = n;
-    if (n) { c->last = last; memcpy(c->last_hash, prev, sizeof prev); }
+    if (n) {
+        c->last = last;
+        memcpy(c->last_hash, prev, sizeof prev);
+        memcpy(c->device_id, last.device_id, CP_DEVICE_ID_SIZE);
+    }
     c->head_counter = best ? best->counter + 1 : 0;
     info->records = n;
     info->head_valid = best != NULL;
@@ -227,9 +243,14 @@ int cp_chain_append(cp_chain_t *c, cp_record_t *r)
 {
     uint8_t buf[CP_REC_SIZE];
     if (c->fd < 0) return CP_ERR_ARG;
+    static const uint8_t zero_id[CP_DEVICE_ID_SIZE];
+    if (memcmp(c->device_id, zero_id, CP_DEVICE_ID_SIZE) == 0) return CP_ERR_ARG;
+    if (c->n == 0 && r->type != CP_GENESIS) return CP_ERR_ARG;
+    r->version = CP_REC_VERSION;
     r->seq = c->n;
     if (c->n) memcpy(r->prev_hash, c->last_hash, CP_HASH_SIZE);
-    else memset(r->prev_hash, 0, CP_HASH_SIZE);
+    else memcpy(r->prev_hash, c->pk, CP_PK_SIZE);
+    memcpy(r->device_id, c->device_id, CP_DEVICE_ID_SIZE);
     cp_record_sign(r, c->sk);
     cp_record_pack(r, buf);
     if (write_full(c->fd, buf, sizeof buf, (off_t)(c->n * CP_REC_SIZE)) != 0 || fsync(c->fd) != 0)
