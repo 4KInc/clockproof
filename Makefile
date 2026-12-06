@@ -13,7 +13,7 @@ QCC      = qcc -Vgcc_ntoaarch64le
 QCFLAGS  = -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter \
            -Iinclude -Ithird_party/monocypher
 QOUT     = build/aarch64le
-QTARGETS = $(QOUT)/hello
+QTARGETS = $(QOUT)/hello $(QOUT)/odo-sampler $(QOUT)/odo-ticks $(QOUT)/odo-load
 
 .DEFAULT_GOAL := host-test
 .PHONY: host-test qnx demo clean
@@ -25,13 +25,30 @@ $(QOUT)/hello: src/hello.c src/rp1_gpio.c include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/hello.c src/rp1_gpio.c
 
+$(QOUT)/odo-sampler: src/odo_sampler.c src/rp1_gpio.c src/cp_rt.c src/cp_shm.c include/*.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/odo_sampler.c src/rp1_gpio.c src/cp_rt.c src/cp_shm.c
+
+$(QOUT)/odo-ticks: src/odo_ticks.c src/cp_shm.c include/*.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/odo_ticks.c src/cp_shm.c
+
+$(QOUT)/odo-load: src/odo_load.c src/cp_rt.c include/*.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/odo_load.c src/cp_rt.c
+
 # ---- host ----
 
 build/host/test_chain: host/test_chain.c $(CORE) $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -o $@ host/test_chain.c $(CORE) $(MONO)
 
-host-test: build/host/test_chain
+build/host/test_tick: host/test_tick.c include/cp_tick.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -o $@ host/test_tick.c
+
+host-test: build/host/test_chain build/host/test_tick
+	./build/host/test_tick
 	./build/host/test_chain
 	rm -rf build/host/demo && ./build/host/test_chain mkdemo build/host/demo build/host/demo.bin
 	$(PY) tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --no-colour
