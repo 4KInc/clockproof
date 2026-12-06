@@ -1,0 +1,60 @@
+# D1 on the dedicated Pi, 2026-12-06 15:42 CST (Mac time), built from the commit that adds this file. Output verbatim.
+# scripts/target/cp-d1.sh 60: the sampler keeping root (-N) and dropping privileges, each 60 s under odo-load on cores 0-2.
+# No input pulses (Pico not yet connected): ticks stay 0; this measures the sampling loop, not counting.
+
+# D1: sampler privilege drop, 60 s under load per run. QNX 8.0.0, Sun Dec  6 21:39:55 UTC 2026
+### A, keeps root (-N), for comparison: odo-sampler -N
+$ pidin (sampler)
+     pid tid name               prio        uid        gid STATE         
+ 8024082   1 odo-sampler         60f          0          0 RECEIVE       
+ 8040488   1 pidin               10r          0          0 REPLY         
+A 0 (level 1)  B 0 (level 1)  cycles 167195  late_max 54074 ns  missed 1  sampler pid 8024082, running (1.3 ms old)
+snapshot saved to /tmp/cp-d1.snap
+$ odo-load -t 60   (cores 0-2, FIFO 9)
+$ odo-ticks -d (over the load)
+ticks_a=0 ticks_b=0 cycles=600400 missed=454 seconds=60.0
+late_wake_us: p99<=50 p99.9<=80 max<100 (1 us buckets; samples 600403)
+sampler late_max since start: 99982 ns
+$ sampler log
+odo-sampler: pid 8024082, core 3, FIFO 60, 100 us (hr timer), debounce 2
+odo-sampler: -N: keeping root and all abilities (comparison run)
+odo-sampler: hr timer armed, 100 us
+odo-sampler: stopped. A 0 B 0 cycles 767773 late_max 99982 ns missed 455
+
+### B, drops to cpsampler and denies all abilities (default): odo-sampler 
+$ pidin (sampler)
+     pid tid name               prio        uid        gid STATE         
+ 8675346   1 odo-sampler         60f       2103       2103 RECEIVE       
+ 8732712   1 pidin               10r          0          0 REPLY         
+A 0 (level 1)  B 0 (level 1)  cycles 788273  late_max 49259 ns  missed 456  sampler pid 8675346, running (0.7 ms old)
+snapshot saved to /tmp/cp-d1.snap
+$ odo-load -t 60   (cores 0-2, FIFO 9)
+$ odo-ticks -d (over the load)
+ticks_a=0 ticks_b=0 cycles=600300 missed=507 seconds=60.0
+late_wake_us: p99<=32 p99.9<=85 max<100 (1 us buckets; samples 600325)
+sampler late_max since start: 99963 ns
+$ sampler log
+odo-sampler: pid 8675346, core 3, FIFO 60, 100 us (hr timer), debounce 2
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: after drop: map RP1 again: refused (errno 1 Operation not permitted); setuid(0): refused (errno 1 Operation not permitted); raise to FIFO 200: errno 1 Operation not permitted
+odo-sampler: hr timer armed, 100 us
+odo-sampler: stopped. A 0 B 0 cycles 1388758 late_max 99963 ns missed 963
+
+
+### Full stack with the dropped sampler (cp-run.sh start)
+$ sudo pidin (odo processes)
+     pid tid name               prio        uid        gid STATE         
+ 9711658   1 odo-sampler         60f       2103       2103 RECEIVE       
+ 9752622   1 odo-notary          10f       2101       2101 RECEIVE       
+ 9752622   2 odo-notary          40f       2101       2101 SIGWAITINFO   
+ 9752622   3 odo-notary          40f       2101       2101 NANOSLEEP     
+ 9805873   1 odo-uplink          10r       2102       2102 NANOSLEEP     
+
+$ cat /dev/odo/status
+{"km":0.000,"km_b":0.000,"boot":3,"seq":126,"hash":"38459d6fa1639799ca3d56504357756813345c90a4da6c9839313e2cb123f6af","anchor":80,"in_gap":0,"blocker":0,"scaled":0,"ratio_ppm":0,"model":"fixed tolerance 0.95-1.05 (no trained model)","events":2,"last_event":"RESUME","tamper_suppressed":0,"sampler_pid":9711658,"sampler_late_max_ns":59463,"sampler_missed":964,"notary_uid":2101,"abilities_denied":91}
+
+$ sudo grep odo-sampler /data/var/log/cp-sampler.log | tail -4
+odo-sampler: pid 9711658, core 3, FIFO 60, 100 us (hr timer), debounce 2
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: after drop: map RP1 again: refused (errno 1 Operation not permitted); setuid(0): refused (errno 1 Operation not permitted); raise to FIFO 200: errno 1 Operation not permitted
+odo-sampler: hr timer armed, 100 us
