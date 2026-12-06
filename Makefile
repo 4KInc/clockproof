@@ -15,7 +15,7 @@ QCFLAGS  = -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter \
            -Iinclude -Ithird_party/monocypher
 QOUT     = build/aarch64le
 QTARGETS = $(QOUT)/hello $(QOUT)/odo-sampler $(QOUT)/odo-ticks $(QOUT)/odo-load \
-           $(QOUT)/odo-notary $(QOUT)/odo-uplink
+           $(QOUT)/odo-notary $(QOUT)/odo-uplink $(QOUT)/odo-ctl
 
 .DEFAULT_GOAL := host-test
 .PHONY: host-test qnx demo clean
@@ -42,6 +42,10 @@ $(QOUT)/odo-load: src/odo_load.c src/cp_rt.c include/*.h
 $(QOUT)/odo-notary: src/odo_notary.c $(NOTARY) $(CORE) $(MONO) src/cp_rt.c src/cp_shm.c include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_notary.c $(NOTARY) $(CORE) $(MONO) src/cp_rt.c src/cp_shm.c
+
+$(QOUT)/odo-ctl: src/odo_ctl.c include/odo_dcmd.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/odo_ctl.c
 
 $(QOUT)/odo-uplink: src/odo_uplink.c src/cp_record.c $(MONO) include/*.h
 	@mkdir -p $(@D)

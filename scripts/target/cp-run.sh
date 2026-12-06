@@ -17,7 +17,7 @@ start)
     reg=${2:?registry host}
     vin=${3:-CLOCKPROOF-DEMO-0001}
     mkdir -p "$LOG"
-    for p in odo-sampler odo-notary odo-uplink odo-ticks; do
+    for p in odo-sampler odo-notary odo-uplink odo-ticks odo-ctl; do
         cp "$CP/$p" "$BIN/$p.new" && chmod 755 "$BIN/$p.new" && mv -f "$BIN/$p.new" "$BIN/$p"
     done
     # Redirect all three streams, or the ssh session that started them hangs.
