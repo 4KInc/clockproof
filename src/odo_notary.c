@@ -148,7 +148,16 @@ static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
     iofunc_ocb_t *ocb = (iofunc_ocb_t *)vocb;
     int st = iofunc_read_verify(ctp, msg, ocb, NULL);
     if (st != EOK) return st;
-    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
+    /* pread() arrives as an offset read: use its offset, leave the OCB's alone. */
+    off_t off = ocb->offset;
+    int positional = 0;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) == _IO_XTYPE_OFFSET) {
+        const struct _xtype_offset *x = (const struct _xtype_offset *)(&msg->i + 1);
+        off = x->offset;
+        positional = 1;
+    } else if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
+        return ENOSYS;
+    }
     struct odo_attr *a = (struct odo_attr *)ocb->attr;
     size_t want = _IO_READ_GET_NBYTES(msg);
     if (want > sizeof outbuf) want = sizeof outbuf;
@@ -158,7 +167,7 @@ static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
     if (!ready) { pthread_mutex_unlock(&mu); return EAGAIN; }
     if (a->kind == K_CHAIN) {
         a->attr.nbytes = (off_t)cp_chain_export_size(&C);
-        got = cp_chain_export_read(&C, (uint64_t)ocb->offset, outbuf, want);
+        got = cp_chain_export_read(&C, (uint64_t)off, outbuf, want);
     } else {
         char text[1024];
         size_t len = a->kind == K_KM
@@ -166,15 +175,15 @@ static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
             : status_json(text, sizeof text);
         if (len >= sizeof text) len = sizeof text - 1;
         a->attr.nbytes = (off_t)len;
-        if ((size_t)ocb->offset < len) {
-            got = (ssize_t)(len - (size_t)ocb->offset);
+        if (off >= 0 && (size_t)off < len) {
+            got = (ssize_t)(len - (size_t)off);
             if ((size_t)got > want) got = (ssize_t)want;
-            memcpy(outbuf, text + ocb->offset, (size_t)got);
+            memcpy(outbuf, text + off, (size_t)got);
         }
     }
     pthread_mutex_unlock(&mu);
     if (got < 0) return EIO;
-    ocb->offset += got;
+    if (!positional) ocb->offset += got;
     MsgReply(ctp->rcvid, got, outbuf, (size_t)got);
     return _RESMGR_NOREPLY;
 }

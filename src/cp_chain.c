@@ -68,13 +68,21 @@ int cp_key_load(const char *dir, int create, uint8_t sk[CP_SK_SIZE], uint8_t pk[
 
     int fd = open(kpath, O_RDONLY);
     if (fd < 0 && errno == ENOENT && create) {
+        /* Plain read(): QNX's random device returns ENOSYS for pread. */
         int rfd = open("/dev/urandom", O_RDONLY);
         if (rfd < 0) rfd = open("/dev/random", O_RDONLY);
-        if (rfd < 0 || read_full(rfd, seed, sizeof seed, 0) != 0) {
-            if (rfd >= 0) close(rfd);
+        size_t got = 0;
+        while (rfd >= 0 && got < sizeof seed) {
+            ssize_t k = read(rfd, seed + got, sizeof seed - got);
+            if (k < 0 && errno == EINTR) continue;
+            if (k <= 0) break;
+            got += (size_t)k;
+        }
+        if (rfd >= 0) close(rfd);
+        if (got != sizeof seed) {
+            crypto_wipe(seed, sizeof seed);
             return CP_ERR_IO;
         }
-        close(rfd);
         if (write_new_file(kpath, seed, sizeof seed, 0400) != 0) {
             crypto_wipe(seed, sizeof seed);
             return CP_ERR_IO;
