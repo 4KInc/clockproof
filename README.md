@@ -126,10 +126,14 @@ other. The registry's receive time appears in `ANCHORED` records.
 Busy-polling makes core 3 the sampler's alone, at a price: a thread of lower priority
 that pins itself to core 3 never runs. `tracelogger` does exactly that (one buffer
 thread per CPU) and hung until it ran above the sampler's priority; higher-priority
-threads, such as the Pi image's display driver (`drm-rpi5`, priority 140), can still
-land on core 3 and displace the sampler for tens of microseconds
-([`d5-trace.txt`](results/d5-trace.txt)). A production image would keep every other
-thread off the sampler's core.
+threads can still land on core 3: the Pi image's display driver (`drm-rpi5`, priority
+140) displaced the sampler for up to 62 µs ([`d5-trace.txt`](results/d5-trace.txt)).
+[`scripts/target/cp-pin-display.sh`](scripts/target/cp-pin-display.sh) now starts the
+display stack on core 1 only; in two traces afterwards no display thread ran on core 3
+([`d5-display-pinned.txt`](results/d5-display-pinned.txt)). This image accepts only
+one core or all four as a run mask, and drivers' interrupt threads keep their own
+masks. A production image would define a cluster for cores 0-2 and start everything
+but the sampler there.
 
 Each record is appended to `/data/cp` and `fsync`ed. `/data` is a QNX6 Power-Safe filesystem; the SD
 block driver runs with `commit=low` ([`d4-mounts.txt`](results/d4-mounts.txt)). Whether every

@@ -1,0 +1,108 @@
+# Display stack moved off the sampler's core, Pi 5, QNX 8.0.0, 2026-12-06.
+# scripts/target/cp-pin-display.sh apply (startup scripts edited, originals kept in ~qnxuser/cp-backup), then reboot.
+# Then the same trace as d5-trace.txt run 3 (cp-trace.sh 10 1 61: full stack, cores 0-2 loaded), twice.
+
+$ on -R 0x7 uname        -> on: Invalid cluster runmask specified for (/system/bin/uname)
+$ on -R <mask> uname     -> 0x1 ok, 0x3 refused, 0x7 refused, 0xf ok   (only one core or all four)
+$ on -C 0 -C 1 -C 2 sh   -> on: Invalid cluster runmask specified for (sh)
+So the display stack is pinned to one core, core 1.
+
+$ cp-pin-display.sh check   (after the reboot: run-mask count per process)
+drm-rpi5 (pid 667675):      37 0x00000002      10 0x0000000f
+screen (pid 708636):      21 0x00000002
+mtouch (pid 737309):       4 0x00000002
+mm-renderer (pid 1183781):       5 0x00000002
+vncserv (pid 1200171):       2 0x00000002
+fullscreen-winmgr (pid 1122328):       1 0x00000002
+demolauncher (pid 1126439):       2 0x00000002
+The 10 drm-rpi5 threads left at 0x0000000f are its interrupt threads (254i, INTR); the driver sets
+their mask. The priority-140 threads seen on core 3 before (card1-crtc*) are now on core 1.
+
+### Display-stack THRUNNING events per CPU, from the traces (cp-trace-summary.py's parser)
+before (d5-trace.txt run 2, 5 s)
+                CPU 0    CPU 1    CPU 2    CPU 3
+  drm-rpi5       5464     2329     2775       37
+  screen         1054       81      115        0
+  vncserv           6       15        5        0
+after, run 4 (10 s)
+                CPU 0    CPU 1    CPU 2    CPU 3
+  drm-rpi5       1771    19353        1        0
+  screen            1     2495        0        0
+  vncserv           0       49        0        0
+after, run 5 (10 s)
+                CPU 0    CPU 1    CPU 2    CPU 3
+  drm-rpi5       1775    19386        0        0
+  screen            0     2518        0        0
+  vncserv           0       50        0        0
+
+############ Run 4 (after)
+# D5 kernel trace: 10 s, full load on cores 0-2 (1 MiB per core), tracelogger at priority 61, QNX 8.0.0, Sun Dec  6 22:49:52 UTC 2026
+$ odo-ticks -d (inner window: from 1 s after tracelogger started to 1 s before it stops)
+ticks_a=0 ticks_b=0 cycles=82100 missed=0 seconds=8.210 (expected cycles 82100 at 100 us)
+lateness vs due time: p99<4 p99.9<6 max <8 us (1 us buckets; samples 82104)
+gap between samples : p99<102 p99.9<104 max <107 us (1 us buckets; samples 82104)
+sampler since start: late_max 58834 ns, gap_max 157315 ns
+$ odo-ticks -d (outer window: from just before tracelogger started until it exited, about 10 s)
+ticks_a=0 ticks_b=0 cycles=106650 missed=0 seconds=10.665 (expected cycles 106650 at 100 us)
+lateness vs due time: p99<4 p99.9<6 max <59 us (1 us buckets; samples 106653)
+gap between samples : p99<102 p99.9<104 max <158 us (1 us buckets; samples 106653)
+sampler since start: late_max 58834 ns, gap_max 157315 ns
+-rw-r--r--  1 root root 11746201 2026-12-06 22:50 /data/home/qnxuser/cp-trace.kev
+
+$ tools/cp-trace-summary.py run4.txt --top 6 (CPU 3 part)
+Covered: 9.999 s, 626323 events
+Events per CPU: CPU 0: 186233, CPU 1: 419171, CPU 2: 20879, CPU 3: 40
+INT_DELIVER per CPU: CPU 0: 3606, CPU 1: 6654, CPU 2: 357, CPU 3: 2
+CPU 3 and odo-sampler (pid 3022888): the sampler held CPU 3 for 99.999 % of the trace
+Displaced 5 times, 117.1 us in total, longest 54.6 us
+Displacement lengths: median 10.6 us, longest 54.6 us; over 100 us: 0
+By thread (count, total, longest single run):
+     2        65.1 us      54.6 us  procnto-smp-instr 1/12 (clock_cpu_3)
+     2        42.9 us      38.8 us  tracelogger 3309616/6
+     3         9.1 us       6.1 us  procnto-smp-instr 1/8 (ipi_cpu_3)
+Longest displacements (start from the first event, length, threads):
+  + 7.421253 s      54.6 us  procnto-smp-instr 1/12 (clock_cpu_3) 54.6 us
+  + 0.000016 s      44.9 us  procnto-smp-instr 1/8 (ipi_cpu_3) 6.1 us, tracelogger 3309616/6 38.8 us
+  + 0.004244 s      10.6 us  procnto-smp-instr 1/12 (clock_cpu_3) 10.6 us
+  + 0.000950 s       5.0 us  procnto-smp-instr 1/8 (ipi_cpu_3) 1.0 us, tracelogger 3309616/6 4.1 us
+  + 9.999312 s       2.0 us  procnto-smp-instr 1/8 (ipi_cpu_3) 2.0 us
+
+############ Run 5 (after)
+# D5 kernel trace: 10 s, full load on cores 0-2 (1 MiB per core), tracelogger at priority 61, QNX 8.0.0, Sun Dec  6 22:50:14 UTC 2026
+$ odo-ticks -d (inner window: from 1 s after tracelogger started to 1 s before it stops)
+ticks_a=0 ticks_b=0 cycles=82250 missed=0 seconds=8.225 (expected cycles 82250 at 100 us)
+lateness vs due time: p99<4 p99.9<6 max <7 us (1 us buckets; samples 82217)
+gap between samples : p99<102 p99.9<104 max <105 us (1 us buckets; samples 82217)
+sampler since start: late_max 58834 ns, gap_max 157315 ns
+$ odo-ticks -d (outer window: from just before tracelogger started until it exited, about 10 s)
+ticks_a=0 ticks_b=0 cycles=106700 missed=0 seconds=10.670 (expected cycles 106700 at 100 us)
+lateness vs due time: p99<4 p99.9<6 max >=500 us (1 us buckets; samples 106693)
+gap between samples : p99<103 p99.9<104 max >=1000 us (1 us buckets; samples 106693)
+sampler since start: late_max 955574 ns, gap_max 1054000 ns
+-rw-r--r--  1 root root 11724809 2026-12-06 22:50 /data/home/qnxuser/cp-trace.kev
+
+$ tools/cp-trace-summary.py run5.txt --top 6 (CPU 3 part)
+Covered: 9.999 s, 624905 events
+Events per CPU: CPU 0: 187071, CPU 1: 427225, CPU 2: 10571, CPU 3: 38
+INT_DELIVER per CPU: CPU 0: 3375, CPU 1: 6791, CPU 2: 115, CPU 3: 1
+CPU 3 and odo-sampler (pid 3022888): the sampler held CPU 3 for 99.999 % of the trace
+Displaced 5 times, 48.4 us in total, longest 18.2 us
+Displacement lengths: median 10.2 us, longest 18.2 us; over 100 us: 0
+By thread (count, total, longest single run):
+     2        23.6 us      15.4 us  tracelogger 3870768/6
+     1        12.4 us      12.4 us  procnto-smp-instr 1/12 (clock_cpu_3)
+     4        12.4 us       5.6 us  procnto-smp-instr 1/8 (ipi_cpu_3)
+Longest displacements (start from the first event, length, threads):
+  + 0.000028 s      18.2 us  procnto-smp-instr 1/8 (ipi_cpu_3) 2.9 us, tracelogger 3870768/6 15.4 us
+  + 0.004118 s      12.4 us  procnto-smp-instr 1/12 (clock_cpu_3) 12.4 us
+  + 0.000981 s      10.2 us  procnto-smp-instr 1/8 (ipi_cpu_3) 1.9 us, tracelogger 3870768/6 8.2 us
+  + 0.000015 s       5.6 us  procnto-smp-instr 1/8 (ipi_cpu_3) 5.6 us
+  + 9.999188 s       2.0 us  procnto-smp-instr 1/8 (ipi_cpu_3) 2.0 us
+
+Result: in both runs no display-stack thread ran on core 3 (37 drm-rpi5 runs there before); the
+sampler held core 3 for 99.999 % of each 10 s; every displacement was tracelogger itself or the
+kernel's clock and IPI threads, the longest 54.6 us (clock_cpu_3). Inner windows (inside the trace):
+worst lateness < 8 us and < 7 us, worst gap < 107 us and < 105 us. Run 5's outer window, which adds
+tracelogger starting and stopping, again had one sample >= 500 us late with a gap >= 1 ms (as run 2
+did); inside the trace nothing displaced the sampler for more than 18.2 us, so that stall is a cost of
+starting or stopping the trace, not of the stack. Missed: 0 in every window.
