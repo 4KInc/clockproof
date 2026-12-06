@@ -231,8 +231,12 @@ def describe(r):
             return f"pid {a} uid {uid} tried {what}: refused with {errno_name(a2 >> 48)}"
         return f"pid {a} uid {uid} tried {what}: refused (v1 records do not store the errno)"
     if n == "BLOCKER_SUSPECT":
+        if a == 2:
+            return f"{BLOCKER_SRC[2]}; distance cannot be measured with both feeds silent"
         return f"{BLOCKER_SRC.get(a, a)}; >= {a2 / 1000:.1f} m driven, not counted"
     if n == "BLOCKER_CLEAR":
+        if a == 2:
+            return "episode over (both feeds were silent: distance not measurable)"
         return f"episode over; {a2 / 1000:.1f} m driven, not counted"
     if n == "SENSOR_MISMATCH":
         if v >= 2:
@@ -242,10 +246,11 @@ def describe(r):
         return f"registry acknowledged up to seq {a2} (registry time {a}, as reported)"
     if n == "COUNTER_RESET":
         ch = "+".join(x for x, bit in (("A", 1), ("B", 2)) if a & bit) or "?"
-        return f"sampler counters went backwards ({ch}); continued from the last checkpoint (sampler pid {a2})"
+        return (f"sampler counters went backwards ({ch}, sampler pid {a2}); odometer kept, "
+                f"counting restarted from the new counters")
     if n == "SCALED_FEED":
         win, under = a2 & 0xffffffff, a2 >> 32
-        return f"A/B = {a / 1e6:.3f} over {win / 1000:.1f} m of B; {under / 1000:.1f} m not counted in that window"
+        return f"A/B = {a / 1e6:.3f} over the last {win / 1000:.1f} m of B; {under / 1000:.1f} m of it not counted"
     if n == "SCALED_FEED_CLEAR":
         return f"episode over: A/B = {a / 1e6:.3f}; {a2 / 1000:.1f} m driven, not counted"
     return ""

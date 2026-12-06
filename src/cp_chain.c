@@ -288,6 +288,14 @@ ssize_t cp_chain_export_read(const cp_chain_t *c, uint64_t off, void *buf, size_
     return (ssize_t)len;
 }
 
+int cp_chain_read(const cp_chain_t *c, uint64_t seq, cp_record_t *r)
+{
+    uint8_t buf[CP_REC_SIZE];
+    if (c->fd < 0 || seq >= c->n) return CP_ERR_ARG;
+    if (read_full(c->fd, buf, sizeof buf, (off_t)(seq * CP_REC_SIZE)) != 0) return CP_ERR_IO;
+    return cp_record_unpack(buf, r) == 0 ? CP_OK : CP_ERR_CORRUPT;
+}
+
 void cp_chain_close(cp_chain_t *c)
 {
     if (c->fd >= 0) close(c->fd);

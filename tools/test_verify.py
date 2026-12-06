@@ -208,6 +208,23 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(recs[0]["version"], 2)
         self.assertEqual(recs[0]["device_id"], cc.device_id_for("CLOCKPROOF-DEMO-0001"))
 
+    @unittest.skipUnless(os.path.exists(os.path.join(HERE, "..", "build/host/notary-demo.bin")), "run make host-test")
+    def test_c_notary_demo_chain(self):
+        """The notary core's demo run: every rule's records, verified independently."""
+        root = os.path.join(HERE, "..", "build/host")
+        with open(os.path.join(root, "notary-demo.bin"), "rb") as f:
+            data = f.read()
+        with open(os.path.join(root, "notary-demo/key.pub"), "rb") as f:
+            pk = f.read()
+        recs, warn, _ = cc.verify_export(data, pk)
+        self.assertEqual(warn, [])
+        names = {r["name"] for r in recs}
+        self.assertEqual(names, set(cc.TYPES.values()))  # every record type appears
+        self.assertEqual(recs[0]["device_id"], cc.device_id_for("CLOCKPROOF-DEMO-0001"))
+        tamper = next(r for r in recs if r["name"] == "TAMPER_ATTEMPT")
+        self.assertIn("EPERM", cc.describe(tamper))  # the demo stores errno 1; QNX names it EPERM
+        self.assertGreater(cc.uncounted_mm(recs), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

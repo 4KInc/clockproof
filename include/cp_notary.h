@@ -1,0 +1,137 @@
+/* Notary core: turns tick observations and events into signed records.
+ *
+ * Portable C, no OS calls besides the chain file: the QNX shell
+ * (src/odo_notary.c) feeds it from /cp_ticks and the resource manager, and
+ * host/test_notary.c feeds it synthetic tick streams.
+ *
+ * Rules (docs/FORMAT.md for the record fields, README for the threat model):
+ *   checkpoint    every ckpt_mm of A, every ckpt_ns while ticks arrive, every idle_ns otherwise
+ *   blocker (AB)  A silent for >= blk_ns since B started moving without it, and
+ *                 B faster than blk_min_mtps over the last blk_ns              -> BLOCKER_SUSPECT{1}
+ *   blocker (IMU) both silent for >= imu_ns while P(moving) >= imu_on_q15      -> BLOCKER_SUSPECT{2}
+ *   scaled feed   k_on windows with A/B below the model's band                 -> SCALED_FEED
+ *   A ahead of B  k_on windows with A/B above the band                         -> SENSOR_MISMATCH
+ *   sampler stale observation not ok                                           -> GAP{1} ... RESUME{1}
+ *   counters back sampler counter lower than the last one seen                 -> COUNTER_RESET
+ */
+#ifndef CP_NOTARY_H
+#define CP_NOTARY_H
+
+#include <stdint.h>
+
+#include "cp_chain.h"
+#include "cp_ratio.h"
+
+typedef struct {
+    const char *vin;          /* device identity: must match the chain's GENESIS */
+    uint32_t um_per_tick;     /* calibration; a change is signed as CONFIG */
+    uint64_t ckpt_mm;         /* default 100000 (100 m) */
+    uint64_t ckpt_ns;         /* default 10 s */
+    uint64_t idle_ns;         /* default 300 s */
+    uint64_t blk_ns;          /* default 2 s */
+    uint32_t blk_min_mtps;    /* default 2000 (2 ticks/s) */
+    uint32_t blk_clear_ticks; /* A ticks that end a blocker episode, default 3 */
+    uint64_t imu_ns;          /* default 5 s */
+    int16_t  imu_on_q15;      /* default 0.9 */
+    int16_t  imu_off_q15;     /* default 0.5 */
+    uint32_t tamper_per_s;    /* TAMPER_ATTEMPT records per second at most, default 5 */
+    const cp_ratio_model_t *model; /* default &cp_ratio_model */
+} cp_notary_cfg_t;
+
+void cp_notary_cfg_default(cp_notary_cfg_t *cfg);
+
+/* One reading of the sampler's shared memory. */
+typedef struct {
+    int      ok;              /* 0: no consistent copy, or heartbeat stale */
+    uint64_t stale_ns;        /* heartbeat age when !ok, if known */
+    uint64_t ticks_a, ticks_b;
+    uint32_t sampler_pid;
+    int16_t  motion_q15;      /* P(moving) from the IMU classifier, -1 = no IMU */
+} cp_obs_t;
+
+#define CP_NOTARY_RING 64  /* steps of B history for the blocker rate (64 x 100 ms > 2 s) */
+
+typedef struct {
+    cp_notary_cfg_t cfg;
+    cp_chain_t *chain;
+
+    /* distance */
+    uint64_t um_a, um_b;            /* odometer and witness in micrometres */
+    uint64_t raw_a, raw_b;          /* last sampler counters seen */
+    uint32_t pid;
+    int16_t  motion;
+    uint32_t chain_um_per_tick;     /* calibration in force in the chain */
+
+    /* record cadence */
+    uint64_t last_rec_ns, last_rec_um_a;
+    int      moved_since_rec;
+    uint64_t now;
+    uint64_t boot_id;
+
+    /* gap */
+    int      in_gap;
+
+    /* AB blocker */
+    uint64_t t_a_last;              /* time of A's last tick */
+    uint64_t b_since_a;             /* B ticks since A's last tick */
+    uint64_t t_b_first;             /* first B tick after A's last tick */
+    struct { uint64_t t, db; } b_ring[CP_NOTARY_RING];
+    unsigned b_ring_i;
+    int      blk_ab;
+    int64_t  blk_ab_gap0;           /* (B - A) in um when A stopped */
+    uint32_t blk_a_resume;
+
+    /* IMU blocker */
+    int      blk_imu;
+    uint64_t imu_still_since, imu_low_since;
+
+    /* ratio windows */
+    uint64_t win_a, win_b, win_t0;
+    uint32_t run_low, run_high, run_ok;
+    uint64_t run_a0_um, run_b0_um;  /* totals at the start of the current low run */
+    int      scaled;
+    uint64_t sc_a0_um, sc_b0_um;    /* totals at the start of the scaled episode */
+    int      mismatch;
+    uint32_t last_ratio_ppm;
+
+    /* anchors and tamper */
+    uint64_t last_anchor;           /* UINT64_MAX = none */
+    uint64_t tamper_window_ns;
+    uint32_t tamper_in_window, tamper_suppressed;
+
+    /* counts for status */
+    uint64_t events;
+    uint16_t last_event;
+} cp_notary_t;
+
+/*
+ * Open the notary on an opened chain and write the start records:
+ *   empty chain             GENESIS
+ *   new boot                BOOT (after SHUTDOWN) or POWERLOSS, then CONFIG if the calibration changed
+ *   same boot (restart)     GAP{notary restart} and RESUME; counters lower than the
+ *                           last record -> COUNTER_RESET
+ * `same_boot` comes from the shell (a marker that does not survive reboot); it is
+ * ignored if `now` is earlier than the last record's mono_ns. Returns CP_OK, a
+ * chain error, or CP_ERR_ARG if cfg->vin does not match the chain's device.
+ */
+int cp_notary_start(cp_notary_t *n, cp_chain_t *c, const cp_notary_cfg_t *cfg,
+                    uint64_t now, int same_boot, const cp_obs_t *obs);
+
+/* Feed one observation (every 100 ms). Appends whatever records the rules call for. */
+int cp_notary_step(cp_notary_t *n, uint64_t now, const cp_obs_t *obs);
+
+/* A refused write path. err = the errno returned to the client. */
+int cp_notary_tamper(cp_notary_t *n, uint64_t now, uint32_t pid, uint32_t uid, uint16_t path, uint16_t err);
+
+/* The registry acknowledged up to `seq`; recv_time as it reported it.
+ * CP_ERR_ARG if seq is not an earlier record or does not advance. */
+int cp_notary_anchored(cp_notary_t *n, uint64_t now, uint64_t seq, uint32_t recv_time);
+
+/* Force a checkpoint (devctl). */
+int cp_notary_checkpoint(cp_notary_t *n, uint64_t now);
+
+int cp_notary_shutdown(cp_notary_t *n, uint64_t now);
+
+static inline uint64_t cp_notary_km_mm(const cp_notary_t *n) { return n->um_a / 1000u; }
+
+#endif

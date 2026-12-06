@@ -63,6 +63,10 @@ uint64_t cp_chain_export_size(const cp_chain_t *c);
  * copied (0 at end) or -1. */
 ssize_t cp_chain_export_read(const cp_chain_t *c, uint64_t off, void *buf, size_t len);
 
+/* Read back record seq (< c->n). Records were verified by cp_chain_open or
+ * written by this process. */
+int cp_chain_read(const cp_chain_t *c, uint64_t seq, cp_record_t *r);
+
 void cp_chain_close(cp_chain_t *c);
 
 #endif

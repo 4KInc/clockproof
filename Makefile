@@ -7,6 +7,7 @@ CFLAGS  += -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror \
            -Iinclude -Ithird_party/monocypher
 MONO    := third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
 CORE    := src/cp_record.c src/cp_chain.c
+NOTARY  := src/cp_notary.c src/cp_ratio.c
 PY      ?= .venv/bin/python
 
 QCC      = qcc -Vgcc_ntoaarch64le
@@ -16,7 +17,7 @@ QOUT     = build/aarch64le
 QTARGETS = $(QOUT)/hello $(QOUT)/odo-sampler $(QOUT)/odo-ticks $(QOUT)/odo-load
 
 .DEFAULT_GOAL := host-test
-.PHONY: host-test qnx demo clean
+.PHONY: host-test qnx qnx-core demo clean
 
 # ---- QNX (run through scripts/build.sh) ----
 qnx: $(QTARGETS)
@@ -37,19 +38,33 @@ $(QOUT)/odo-load: src/odo_load.c src/cp_rt.c include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_load.c src/cp_rt.c
 
+# Compile-check the portable notary core for QNX (used by odo-notary).
+qnx-core:
+	@mkdir -p $(QOUT)/obj
+	$(QCC) $(QCFLAGS) -c -o $(QOUT)/obj/cp_notary.o src/cp_notary.c
+	$(QCC) $(QCFLAGS) -c -o $(QOUT)/obj/cp_ratio.o src/cp_ratio.c
+	$(QCC) $(QCFLAGS) -c -o $(QOUT)/obj/cp_chain.o src/cp_chain.c
+
 # ---- host ----
 
 build/host/test_chain: host/test_chain.c $(CORE) $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -o $@ host/test_chain.c $(CORE) $(MONO)
 
+build/host/test_notary: host/test_notary.c $(NOTARY) $(CORE) $(MONO) include/*.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -o $@ host/test_notary.c $(NOTARY) $(CORE) $(MONO) -lm
+
 build/host/test_tick: host/test_tick.c include/cp_tick.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -o $@ host/test_tick.c
 
-host-test: build/host/test_chain build/host/test_tick
+host-test: build/host/test_chain build/host/test_tick build/host/test_notary
 	./build/host/test_tick
 	./build/host/test_chain
+	./build/host/test_notary
+	rm -rf build/host/notary-demo && ./build/host/test_notary mkdemo build/host/notary-demo build/host/notary-demo.bin
+	$(PY) tools/cp-verify.py build/host/notary-demo.bin build/host/notary-demo/key.pub --no-colour
 	rm -rf build/host/demo && ./build/host/test_chain mkdemo build/host/demo build/host/demo.bin
 	$(PY) tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --no-colour
 	! $(PY) tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --tamper-demo --no-colour

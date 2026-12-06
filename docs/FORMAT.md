@@ -57,15 +57,20 @@ binds the device ID to the key. The registry enrolls that pair
 | 5 | `POWERLOSS` | v1 | 0 | `seq` of the last record of the previous boot |
 | 6 | `SHUTDOWN` | v1 | 0 | 0 |
 | 7 | `TAMPER_ATTEMPT` | v1 | client pid | v2: `uid` (bits 0–31), write path (bits 32–47: 1 open-for-write, 2 write, 3 chmod, 4 unlink, 5 rename, 6 devctl), **errno returned to the client** (bits 48–63, QNX numbering). v1: uid and path only |
-| 8 | `BLOCKER_SUSPECT` | v1 | source (1 = AB, 2 = IMU) | mm driven by B since A stopped |
-| 9 | `SENSOR_MISMATCH` | v1 | v2: A/B ratio in ppm (A **ahead** of B beyond tolerance). v1: mismatch in 0.1 % units | 0 |
+| 8 | `BLOCKER_SUSPECT` | v1 | source (1 = AB, 2 = IMU) | source 1: mm driven by B since A's last tick. Source 2: 0 (both feeds silent, distance not measurable) |
+| 9 | `SENSOR_MISMATCH` | v1 | v2: A/B ratio in ppm of the window that opened the episode: A **ahead** of B beyond the model's band (extra pulses on A, or B failing). v1: mismatch in 0.1 % units | 0 |
 | 10 | `CONFIG` | v1 | 0 | new `um_per_tick` |
 | 11 | `BOOT` | v1 | 0 | `seq` of the previous SHUTDOWN |
-| 12 | `BLOCKER_CLEAR` | v1 | source | mm B drove, not counted by A, during the episode |
+| 12 | `BLOCKER_CLEAR` | v1 | source | source 1: mm B drove that A did not count, from A's last tick to the end of the episode. Source 2: 0 |
 | 13 | `ANCHORED` | v2 | registry receive time, Unix seconds **as reported by the registry** | `seq` the registry acknowledged |
-| 14 | `COUNTER_RESET` | v2 | channels that went backwards (bit 0 A, bit 1 B) | pid of the restarted sampler |
-| 15 | `SCALED_FEED` | v2 | A/B ratio in ppm over the window | window length in mm of B (bits 0–31), mm not counted by A in that window (bits 32–63) |
-| 16 | `SCALED_FEED_CLEAR` | v2 | A/B ratio in ppm over the whole episode | mm driven (by B) and not counted by A during the episode |
+| 14 | `COUNTER_RESET` | v2 | channels that went backwards (bit 0 A, bit 1 B) | pid of the sampler now running. The odometer keeps its value; the notary counts on from the new, lower counters. Ticks in the one reading interval where the reset happened are not credited |
+| 15 | `SCALED_FEED` | v2 | A/B ratio in ppm over the window | window = the consecutive low ratio windows that opened the episode. Bits 0–31: its length in mm of B. Bits 32–63: mm of it A did not count |
+| 16 | `SCALED_FEED_CLEAR` | v2 | A/B ratio in ppm over the whole episode | mm driven (by B) and not counted by A during the episode. If A stops completely during an episode, the episode is closed there and a `BLOCKER_SUSPECT` opens, so no distance is counted twice |
+
+`SENSOR_MISMATCH` keeps its v1 meaning for A counting **more** than B. A
+counting **less** than B is `SCALED_FEED` (A still moving) or
+`BLOCKER_SUSPECT` (A stopped). The rules that write these records are described
+in `include/cp_notary.h`; the ratio thresholds come from `include/cp_ratio.h`.
 
 ### Flags
 - bit 0 `FLAG_BLOCKER_ACTIVE`: a BLOCKER_SUSPECT episode is open.
