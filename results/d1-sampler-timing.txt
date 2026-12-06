@@ -1,0 +1,147 @@
+# Sampler timing investigation on the dedicated Pi, 2026-12-06 15:57 CST (Mac time). Output verbatim.
+# scripts/target/cp-latency.sh 60, built from the commit that adds this file (spin default; same sampler loop as the run).
+# No input pulses (Pico not yet connected): this measures the sampling loop, not counting.
+#
+# Accounting (CP_SHM_VERSION 2): lateness is against each sample's own due time (start + n*period)
+# and may exceed a period; gap = real interval between consecutive samples; missed = due samples
+# never taken. Version 1 measured lateness modulo the period and counted late-but-taken samples as
+# missed: that is what results/d1-sampler-drop.txt's 454 and 507 'missed' were.
+
+# Sampler timing matrix, 60 s per run, QNX 8.0.0, Sun Dec  6 21:50:23 UTC 2026. Sampler: core 3, FIFO 60, 100 us, drops root. Max values are 1 us histogram buckets within the window; late_max/gap_max since start include start-up.
+### 1. hr timer, idle
+$ odo-sampler -m timer; load: none
+ticks_a=0 ticks_b=0 cycles=600250 missed=0 seconds=60.025 (expected cycles 600250 at 100 us)
+lateness vs due time: p99<5 p99.9<7 max <34 us (1 us buckets; samples 600243)
+gap between samples : p99<101 p99.9<102 max <127 us (1 us buckets; samples 600243)
+sampler since start: late_max 176093 ns, gap_max 276093 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: hr timer armed, 100 us
+odo-sampler: stopped. A 0 B 0 cycles 2223147 late_max 176093 ns gap_max 276093 ns missed 0
+
+### 2. hr timer, load cores 0-2, 8 MiB
+$ odo-sampler -m timer; load: -b 8
+ticks_a=0 ticks_b=0 cycles=600300 missed=0 seconds=60.030 (expected cycles 600300 at 100 us)
+lateness vs due time: p99<40 p99.9<92 max <187 us (1 us buckets; samples 600297)
+gap between samples : p99<128 p99.9<179 max <275 us (1 us buckets; samples 600297)
+sampler since start: late_max 186112 ns, gap_max 274612 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: hr timer armed, 100 us
+odo-sampler: stopped. A 0 B 0 cycles 2843710 late_max 186112 ns gap_max 274612 ns missed 0
+
+### 3. hr timer, load cores 0-2, 1 MiB
+$ odo-sampler -m timer; load: -b 1
+ticks_a=0 ticks_b=0 cycles=600250 missed=0 seconds=60.025 (expected cycles 600250 at 100 us)
+lateness vs due time: p99<33 p99.9<121 max <316 us (1 us buckets; samples 600268)
+gap between samples : p99<118 p99.9<208 max <399 us (1 us buckets; samples 600268)
+sampler since start: late_max 315815 ns, gap_max 398481 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: hr timer armed, 100 us
+odo-sampler: stopped. A 0 B 0 cycles 3464213 late_max 315815 ns gap_max 398481 ns missed 0
+
+### 4. spin (default), idle
+$ odo-sampler -m spin; load: none
+ticks_a=0 ticks_b=0 cycles=600250 missed=0 seconds=60.025 (expected cycles 600250 at 100 us)
+lateness vs due time: p99<2 p99.9<2 max <9 us (1 us buckets; samples 600222)
+gap between samples : p99<101 p99.9<101 max <108 us (1 us buckets; samples 600222)
+sampler since start: late_max 14166 ns, gap_max 113018 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: stopped. A 0 B 0 cycles 4084675 late_max 14166 ns gap_max 113018 ns missed 0
+
+### 5. spin (default), load cores 0-2, 8 MiB
+$ odo-sampler -m spin; load: -b 8
+ticks_a=0 ticks_b=0 cycles=600350 missed=0 seconds=60.035 (expected cycles 600350 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <7 us (1 us buckets; samples 600328)
+gap between samples : p99<103 p99.9<104 max <106 us (1 us buckets; samples 600328)
+sampler since start: late_max 6463 ns, gap_max 105056 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: stopped. A 0 B 0 cycles 4705241 late_max 6463 ns gap_max 105056 ns missed 0
+
+### 6. spin (default), load cores 0-2, 1 MiB
+$ odo-sampler -m spin; load: -b 1
+ticks_a=0 ticks_b=0 cycles=600250 missed=0 seconds=60.025 (expected cycles 600250 at 100 us)
+lateness vs due time: p99<4 p99.9<5 max <25 us (1 us buckets; samples 600252)
+gap between samples : p99<102 p99.9<104 max <123 us (1 us buckets; samples 600252)
+sampler since start: late_max 24518 ns, gap_max 122852 ns
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: stopped. A 0 B 0 cycles 5325742 late_max 24518 ns gap_max 122852 ns missed 0
+
+### interrupts
+     pid tid name                                                                 
+		1           0x1b    0 --XC- =NONE 
+		3           0x1b    0 --XC- =NONE 
+		2           0x1b    0 --XC- =NONE 
+		4           0x1b    0 --XC- =NONE 
+   12290   1 proc/boot/slm                
+   12290   2 proc/boot/slm                
+   12290   3 proc/boot/slm                
+   16387   1 proc/boot/slogger2           
+   16388   1 proc/boot/pci-server         
+   16388   2 proc/boot/pci-server         
+   16388   3 proc/boot/pci-server         
+   16388   4 proc/boot/pci-server         
+   28677   1 proc/boot/devb-sdmmc-bcm2712 
+   28677   2 proc/boot/devb-sdmmc-bcm2712 
+   28677   3 proc/boot/devb-sdmmc-bcm2712 
+   28677   4 proc/boot/devb-sdmmc-bcm2712 
+		1          0x131    0 ----- =PULSE 0x40000003:21 0x3:0
+   28677   5 proc/boot/devb-sdmmc-bcm2712 
+   28677   6 proc/boot/devb-sdmmc-bcm2712 
+   28677   7 proc/boot/devb-sdmmc-bcm2712 
+   28677   8 proc/boot/devb-sdmmc-bcm2712 
+   28677   9 proc/boot/devb-sdmmc-bcm2712 
+   28677  10 proc/boot/devb-sdmmc-bcm2712 
+   28677  11 proc/boot/devb-sdmmc-bcm2712 
+   28677  12 proc/boot/devb-sdmmc-bcm2712 
+   28677  13 proc/boot/devb-sdmmc-bcm2712 
+   28677  14 proc/boot/devb-sdmmc-bcm2712 
+   28677  15 proc/boot/devb-sdmmc-bcm2712 
+   28677  16 proc/boot/devb-sdmmc-bcm2712 
+   28679   1 proc/boot/msix-rp1           
+  143366   1 system/bin/random            
+  143366   2 system/bin/random            
+  143366   3 system/bin/random            
+  143366   4 system/bin/random            
+  143368   1 proc/boot/devc-serpl011-rpi5 
+  143368   2 proc/boot/devc-serpl011-rpi5 
+		1           0x98    0 ----- =PULSE 0x40000001:0 0x2:0
+  143369   1 system/bin/pipe              
+  143369   2 system/bin/pipe              
+
+### host simulation: ./build/host/test_tick (uniform lateness up to J per sample)
+Simulated counts of 20000 pulses (50% duty). Jitter = worst wake-up lateness.
+
+sample / deb   jitter       500Hz    1000Hz    1250Hz    1500Hz    2000Hz    2500Hz    3000Hz
+ 200us / 2      0us        exact     exact     exact    -13333    -19999    -20000    -20000
+ 200us / 2     20us        exact     exact     exact    -13333    -18606    -20000    -19526
+ 200us / 2     50us        exact     exact     exact    -13333    -17627    -20000    -18543
+ 200us / 2    100us        exact     exact     exact    -13334    -17516    -17001    -18300
+ 200us / 2    320us        exact     -3089     -9414    -13626    -16314    -16891    -17234
+ 100us / 2      0us        exact     exact     exact     exact     exact     exact    -13333
+ 100us / 2     20us        exact     exact     exact     exact     exact     exact    -13333
+ 100us / 2     50us        exact     exact     exact     exact     exact     -5711    -13333
+ 100us / 2    100us        exact     exact     exact     exact     -1200     -9742    -13362
+ 100us / 2    320us        exact     exact      -616     -3579     -9687    -12883    -14525
+ 100us / 1      0us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1     20us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1     50us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1    100us        exact     exact     exact     exact     exact     exact      -358
+ 100us / 1    320us        +6459     +6308     +6691     +6567     +3864       -24     -3438
+  50us / 2      0us        exact     exact     exact     exact     exact     exact     exact
+  50us / 2     20us        exact     exact     exact     exact     exact     exact     exact
+
+### Full stack with the spin sampler (default), cp-run.sh start, after about 15 s
+$ sudo pidin (odo processes)
+     pid tid name               prio        uid        gid STATE         
+16719920   1 odo-sampler         60f       2103       2103 RUNNING       
+16769067   1 odo-notary          10f       2101       2101 RECEIVE       
+16769067   2 odo-notary          40f       2101       2101 SIGWAITINFO   
+16769067   3 odo-notary          40f       2101       2101 NANOSLEEP     
+16830513   1 odo-uplink          10r       2102       2102 NANOSLEEP     
+
+$ cat /dev/odo/status
+{"km":0.000,"km_b":0.000,"boot":3,"seq":129,"hash":"858e47059a815ff38b3f217171d692576e43b5385ca9abbd55a2b20bfb07f4cc","anchor":80,"in_gap":0,"blocker":0,"scaled":0,"ratio_ppm":0,"model":"fixed tolerance 0.95-1.05 (no trained model)","events":2,"last_event":"RESUME","tamper_suppressed":0,"sampler_pid":16719920,"sampler_late_max_ns":2963,"sampler_gap_max_ns":101481,"sampler_missed":0,"notary_uid":2101,"abilities_denied":91}
+
+$ sampler log
+odo-sampler: pid 16719920, core 3, FIFO 60, 100 us (spin), debounce 2
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-sampler: after drop: map RP1 again: refused (errno 1 Operation not permitted); setuid(0): refused (errno 1 Operation not permitted); raise to FIFO 200: errno 1 Operation not permitted
