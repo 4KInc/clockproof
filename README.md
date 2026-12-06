@@ -1,0 +1,164 @@
+# Clockproof
+
+**The EU has provisionally agreed that connected cars must report mileage. The
+registry trusts the car. Can you trust the car?**
+
+The EU roadworthiness package was provisionally agreed on 2 December 2026 and is
+still to be formally adopted. Under it, manufacturers of connected vehicles would
+transmit mileage readings to national registers "at regular intervals", and a buyer
+would be able to request a car's mileage history. A register only stores what the
+car tells it. If the odometer was rolled back, blocked or scaled before it reported,
+the register holds a clean-looking lie.
+
+Clockproof is a tamper-evident odometer on QNX 8.0, demonstrated on a Raspberry Pi 5.
+It counts wheel ticks from two independent sensors on a hard real-time schedule,
+signs every reading into a hash chain, refuses and signs every attempt to write to
+it, and reports to a registry that refuses any history older than one it has
+already seen.
+
+## How it works: three parties
+
+```
+  CAR (QNX, Pi 5)                       REGISTRY                      BUYER
+  ───────────────                       ────────                      ─────
+  odo-sampler  counts ticks A and B
+  odo-notary   signs every reading      checks every signature,       gets the chain export
+               (Ed25519, hash chain),   link and rule; anchors the    and a certificate:
+               refuses writes and       latest record; flags          VERIFIED, ROLLBACK,
+               signs each refusal       ROLLBACK, FORK, UNKNOWN_KEY   FORK, UNKNOWN KEY or
+  odo-uplink   sends new records  ───▶  acknowledges ──────────┐      TAMPERED, with what
+               every interval           (car signs ANCHORED) ◀─┘      was and wasn't checked
+```
+
+1. **The car signs.** Every record (checkpoint, boot, power loss, blocker, tamper
+   attempt...) is 192 bytes, signed with the device key and linked to the one
+   before it by its BLAKE2b hash. See [`docs/FORMAT.md`](docs/FORMAT.md).
+2. **The registry anchors.** It enrolls the car's key once, then accepts only
+   histories that continue from the last record it anchored. An older copy is
+   `ROLLBACK`; a different continuation is `FORK`. See
+   [`docs/ANCHORING.md`](docs/ANCHORING.md).
+3. **The buyer verifies.** `tools/cp-certificate.py` turns the export and the
+   registry's state into a one-page certificate. `tools/cp-verify.py` repeats every
+   signature and link check with an independent implementation (PyNaCl), so the
+   buyer need not trust the car's code.
+
+## Proof
+
+Every figure below comes from a run logged in [`results/`](results/). Anything not
+yet measured says so.
+
+| Claim | Measured result | Evidence |
+|---|---|---|
+| Runs on QNX 8.0 on the Pi 5 | QNX 8.0.0, 4 × Cortex-A76, `CLOCK_MONOTONIC` resolution 1 ms | [`m0-hello.txt`](results/m0-hello.txt) |
+| Writes to the odometer are refused | `open` for write, `write`, `chmod`, `unlink` on `/dev/odo/*` as an ordinary user (uid 1000) and as the uplink user (uid 2102): errno 1 (EPERM), each signed as `TAMPER_ATTEMPT` | [`d2-write-paths.txt`](results/d2-write-paths.txt) |
+| The key and chain files are out of reach | reading the key, listing or writing `/data/cp` as those users: errno 13 (EACCES) | [`d2-write-paths.txt`](results/d2-write-paths.txt) |
+| The notary runs with least privilege | uid 2101, 91 process abilities denied and locked | [`d2-write-paths.txt`](results/d2-write-paths.txt) |
+| The registry anchors the live chain | uploads anchored at seq 4, 10 and 22; the car signed `ANCHORED` for each; the Pi's chain verifies on the Mac | [`a2-anchor-pi.txt`](results/a2-anchor-pi.txt) |
+| A restored older copy is caught | anchor at seq 104; restored copy reported seq 83: `ROLLBACK`; it wrote on to seq 105: `FORK`. Both certificates say so | [`a5-rollback.txt`](results/a5-rollback.txt), [`rollback`](results/a5-certificate-rollback.html), [`fork`](results/a5-certificate-fork.html) |
+| Detection rules (simulated wheel, host) | blocker: suspect 2.1 s after A stopped, 80,400 mm not counted vs 80,450 mm truth. Scaled feed 9/10, 8/10, 6/10: detected 2.2 s after onset, metres not counted equal to truth | [`host-tests.txt`](results/host-tests.txt) |
+| 1,000,000 pulses under full CPU load (M2) | **not measured yet** (needs the Pico) | |
+| Blocker switch on the real wheel (M5) | **not measured yet** | |
+| Both feeds cut, IMU rule (M6) | **not measured yet** | |
+| Power pull mid-spin (M7) | **not measured yet**; filesystem settings logged | [`d4-mounts.txt`](results/d4-mounts.txt) |
+| Scaled feed on the real rig (M9) | **not measured yet** | |
+| Full card-image restore (M10) | **not measured yet**; the directory-restore version above is | |
+
+The Pi-side runs so far had no sensors connected, so their records read 0.000 km;
+the rollback was caught by record number. Milestones and exit tests:
+[`docs/MILESTONES.md`](docs/MILESTONES.md).
+
+## Threat model
+
+| Attack | Defence | What it covers | What it does not |
+|---|---|---|---|
+| **Rollback by diagnostic write** (a tool writes a lower value) | `/dev/odo` is a QNX resource manager that refuses every write path and signs each refusal with the caller's pid, uid, path and errno | Any process using the odometer interface, root included | `rename` is refused by the path manager (EXDEV) before it reaches the notary, so it is not signed. Refusals are rate-limited to 5 signed records per second; the rest are counted in `/dev/odo/status`, not signed |
+| **Mileage blocker** (cluster feed A stopped) | A second, independent feed B (the ABS witness) keeps counting. A silent for 2 s while B shows motion signs `BLOCKER_SUSPECT`; when it ends, `BLOCKER_CLEAR` records the metres driven but not counted | Interrupting one feed | Cutting both feeds (see below). Distance is never added from B: the odometer stays what A counted, and the gap is reported |
+| **Scaled feed** (a module divides A's pulses) | A/B ratio over windows of B distance against a speed-banded tolerance; `SCALED_FEED` / `SCALED_FEED_CLEAR` record the ratio and metres not counted | Scaling outside the tolerance band | Scaling inside it. The band is a fixed 0.95-1.05 until a model is trained on rig data (M9) |
+| **Both feeds cut** | An IMU motion classifier: P(moving) ≥ 0.9 with both feeds silent for 5 s signs `BLOCKER_SUSPECT` | Cutting both wires while the car is driven | The distance (unmeasurable, and the certificate says so). The IMU senses vibration, not steady motion |
+| **Offline chain edit** | Ed25519 signature on every record and a hash link to the previous one | Changing, removing, inserting or reordering any record; the verifier names the first bad seq | Nothing more: it does not show the copy is the latest (next row) |
+| **Card-image restore** (copy the card, drive, put the copy back) | The registry anchors the latest record it has seen and refuses anything behind it (`ROLLBACK`) or diverging from it (`FORK`) | Any restore that the car later reports | A restore between two reports is invisible until the next report. A car that never reports again is only `STALE`. The Pi 5 has no hardware monotonic counter to catch it offline |
+| **Sampler or notary disturbed** | Sampler heartbeat; a stale heartbeat or a restart is signed as `GAP`/`RESUME`; counters going backwards as `COUNTER_RESET`; a boot without shutdown as `POWERLOSS` | The history shows every interruption | Distance driven while nothing was counting |
+| **Key theft** | Out of scope on a Pi. Production keeps the key in an HSM, SHE or TPM. Here it is a file readable only by `cpnotary` | Ordinary users (EACCES above) | Root, or anyone with the card in a reader. With the key, readings after the last anchor can be forged; the anchored history cannot |
+| **Swapping the wheel, both sensors or the calibration** | Calibration changes are signed (`CONFIG`) | Changes made through the notary | Physical swaps: the chain proves what was counted, not what the wheel did |
+
+More detail on anchoring and its limits: [`docs/ANCHORING.md`](docs/ANCHORING.md).
+
+## Privacy
+
+The chain stores distance and boot events, not location. Each record holds tick
+counts, distance in millimetres for both feeds, a monotonic timestamp, the boot
+number, flags and the event fields (for a refused write: pid, uid, path and errno
+on the device). There is no GNSS position, wall-clock time of day or driver data.
+The device ID is a hash of the VIN; the registry's enrollment table maps one to the
+other. The registry's receive time appears in `ANCHORED` records.
+
+## Honest framing
+
+- This is a demonstrator, not a certified ECU. It has not been through ISO 26262,
+  ISO/SAE 21434 or type approval.
+- The signing key is a file on the SD card, protected by QNX permissions only. A
+  production unit would keep it in a secure element.
+- Wheel ticks come from Hall sensors on a model wheel (and, for repeatable tests, a
+  Raspberry Pi Pico pulse generator), not a car's ABS ring.
+- A real car would add GNSS distance as a third, independent witness.
+- The IMU senses vibration, not steady motion: it can tell the car is being driven,
+  not how far.
+- The registry is a stand-in written for this project, on a laptop, with trust on
+  first enroll. A real register's enrollment and transport security are its own.
+- The sampler still runs as root, because it maps the RP1 GPIO registers;
+  dropping its abilities after setup is planned (D1).
+
+## Architecture and QNX features
+
+| Component | Runs as | What it does | QNX features |
+|---|---|---|---|
+| `odo-sampler` ([`src/odo_sampler.c`](src/odo_sampler.c)) | root, core 3, `SCHED_FIFO` 60 | Polls GPIO 5 (A) and 6 (B) every 100 µs, debounces, publishes counts to shared memory under a seqlock; never waits on another process | High-resolution periodic timer (pulse every period), CPU affinity, `mmap_device_memory` of the RP1 registers, POSIX shared memory |
+| `odo-notary` ([`src/odo_notary.c`](src/odo_notary.c), [`src/cp_notary.c`](src/cp_notary.c)) | `cpnotary` (2101) | Applies the rules every 100 ms, signs records, serves `/dev/odo/{km,status,chain}`, refuses and signs writes | Resource manager (`resmgr_attach`, iofunc handlers), `procmgr_ability` deny-and-lock, `devctl` with caller credentials, absolute `clock_nanosleep` |
+| `odo-uplink` ([`src/odo_uplink.c`](src/odo_uplink.c)) | `cpuplink` (2102) | Sends new records to the registry; asks the notary to sign `ANCHORED` | Reads only `/dev/odo/chain`; the only caller the notary accepts `DCMD_ODO_ANCHOR` from |
+| `cp-registry.py`, `cp-certificate.py`, `cp-verify.py` ([`tools/`](tools/)) | Mac | Registry, buyer's certificate, independent verifier | |
+
+Each record is appended to `/data/cp` and `fsync`ed. `/data` is a QNX6 Power-Safe filesystem; the SD
+block driver runs with `commit=low` ([`d4-mounts.txt`](results/d4-mounts.txt)). Whether every
+acknowledged record survives a power pull at that setting is what M7 measures.
+
+## Build and run
+
+Host tests (macOS or Linux, Python 3 with PyNaCl in `.venv`):
+
+```sh
+make host-test
+```
+
+QNX build: needs QNX SDP 8.0 in a Docker image `qnx800:latest` (licence required),
+then:
+
+```sh
+scripts/build.sh                     # qcc for aarch64le, inside Docker
+scripts/deploy.sh                    # copies the binaries to the Pi (qnxpi.local)
+ssh qnxpi.local sudo sh cp/cp-setup.sh            # users cpnotary/cpuplink, /data/cp
+tools/cp-registry.py --db reg.sqlite serve        # registry on the Mac, port 47210
+ssh qnxpi.local sudo sh cp/cp-run.sh start <mac-ip> <VIN>
+ssh qnxpi.local cat /dev/odo/chain > chain.bin
+tools/cp-registry.py --db reg.sqlite enroll chain.bin --vin <VIN>
+tools/cp-certificate.py chain.bin --db reg.sqlite -o certificate.html
+```
+
+Wiring: Hall A (cluster feed, through the blocker switch) on GPIO 5 (header pin
+29), Hall B (witness) on GPIO 6 (pin 31), scope marker on GPIO 26 (pin 37), all
+3.3 V. Pico pulse generator: [`pico/README.md`](pico/README.md).
+
+Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
+--tamper-demo` (one flipped byte), `scripts/target/cp-attack.py` (every write path).
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| `src/`, `include/` | QNX programs and the shared C core (record, chain, notary rules, ratio model) |
+| `host/` | C tests: tick simulation, chain, notary with a simulated two-sensor wheel |
+| `tools/` | Python: shared chain rules (`cpchain.py`), verifier, registry, certificate, tests |
+| `scripts/` | Build, deploy and on-target scripts |
+| `pico/` | Pulse generator for the counting tests |
+| `docs/` | Record format, anchoring, milestones |
+| `results/` | Logged runs; the only source of figures in this README |
+| `third_party/monocypher` | Monocypher 4.0.2 (Ed25519, BLAKE2b) |
