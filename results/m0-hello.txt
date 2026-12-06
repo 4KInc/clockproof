@@ -1,0 +1,23 @@
+# M0, 2026-12-06 (Mac time). Commands run from the Mac; output verbatim.
+# Pi clock is not set (no RTC/NTP), so Pi-side dates read Sep 2026.
+
+$ ssh qnxpi.local uname -a
+QNX qnxpi 8.0.0 2026/06/05-16:21:14EDT RaspberryPi5 aarch64le
+
+$ ssh qnxpi.local pidin info | head -6
+CPU:AARCH64 Release:8.0.0  FreeMem:3471MB/4032MB BootTime:Sep 01 23:59:03 UTC 2026
+Processes: 5, Threads: 5
+Processor1: 1095749809 Cortex-A76 1500MHz FPU 
+Processor2: 1095749809 Cortex-A76 1500MHz FPU 
+Processor3: 1095749809 Cortex-A76 1500MHz FPU 
+Processor4: 1095749809 Cortex-A76 1500MHz FPU 
+
+$ ssh qnxpi.local cp/hello
+clockproof hello: QNX 8.0.0 RaspberryPi5, 4 cpus, CLOCK_MONOTONIC res 1000000 ns, uid 1000
+RP1 not mapped (run as root to read GPIO 5/6)
+
+$ ssh qnxpi.local sudo -n cp/hello
+clockproof hello: QNX 8.0.0 RaspberryPi5, 4 cpus, CLOCK_MONOTONIC res 1000000 ns, uid 0
+RIO_IN 0x000018f: GPIO5(A)=0 GPIO6(B)=0
+
+# built from commit a5d0b2d with scripts/build.sh, deployed with scripts/deploy.sh
