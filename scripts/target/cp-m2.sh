@@ -12,13 +12,8 @@ case "${1:-}" in
 start)
     secs=${2:?load seconds}
     shift 2
-    # Entry 1 must not be running: both stacks use core 3 at high priority.
-    if pidin -F "%N" 2>/dev/null | grep -qE "control_loop|watchdog|jointd|loopd"; then
-        echo "cp-m2: entry 1 processes are running; reboot the Pi first" >&2
-        exit 1
-    fi
     if ! pidin -F "%N" | grep -q "odo-sampler"; then
-        # Redirects matter: without them the ssh session hangs (lesson 3).
+        # Redirect all three streams, or the ssh session that started it hangs.
         "$CP/odo-sampler" "$@" </dev/null >/tmp/cp-sampler.log 2>&1 &
         sleep 1
         pidin -F "%N" | grep -q "odo-sampler" || { cat /tmp/cp-sampler.log; exit 1; }

@@ -18,13 +18,13 @@
 #define CP_SHM_MAGIC       0x4B435043u /* "CPCK" */
 #define CP_SHM_VERSION     1u
 
-#define CP_SAMPLE_NS       200000ull            /* 5 kHz sampling */
-#define CP_PUBLISH_EVERY   50u                  /* publish every 50 cycles = 10 ms */
+#define CP_SAMPLE_NS       100000ull            /* default sample period: 10 kHz (see host/test_tick.c) */
+#define CP_PUBLISH_EVERY   50u                  /* publish every 50 samples = 5 ms at 10 kHz */
 #define CP_STALE_NS        50000000ull          /* heartbeat older than 50 ms = GAP */
 
 #define CP_HIST_US         500u                 /* 1 us late-wake buckets, then overflow */
 
-/* GPIO lines (BCM numbering). Entry-independent: see docs/local/PLAN.md section 2. */
+/* GPIO lines (BCM numbering). Wiring: pico/README.md and the main README. */
 #define CP_GPIO_A          5  /* header pin 29: Hall A "cluster feed", via the blocker switch */
 #define CP_GPIO_B          6  /* header pin 31: Hall B "ABS" */
 #define CP_GPIO_MARKER     26 /* header pin 37: toggled every 10,000 ticks of A */

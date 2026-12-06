@@ -7,9 +7,10 @@
  * Each core gets one thread that copies between two buffers forever, so it
  * also loads the caches and the memory bus shared with the sampler's core.
  *
- * Safety (lesson 2 from entry 1): the controlling thread sleeps on core 0 one
- * priority ABOVE the spinners and stops them when the time is up, and the
- * default priority 9 is below sshd's 10, so the Pi stays reachable.
+ * Safety: a FIFO spinner can starve whatever shares its core, so the controlling
+ * thread sleeps on core 0 one priority ABOVE the spinners and stops them when
+ * the time is up, and the default priority 9 is below sshd's 10, so the Pi
+ * stays reachable.
  * Never put a spinner on the sampler's core.
  */
 #include <pthread.h>
