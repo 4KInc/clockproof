@@ -23,8 +23,9 @@ struct snap {
     uint32_t magic;
     struct cp_ticks t;
     uint32_t hist[CP_HIST_US + 1];
+    uint32_t gap[CP_GAP_HIST_US + 1];
 };
-#define SNAP_MAGIC 0x50414E53u /* "SNAP" */
+#define SNAP_MAGIC 0x32414E53u /* "SNA2": layout with the gap histogram */
 
 static const struct cp_ticks_shm *shm;
 
@@ -35,16 +36,39 @@ static int take(struct snap *s)
     if (!cp_ticks_read(&shm->ticks, &s->t, 1000)) return -1;
     for (unsigned i = 0; i <= CP_HIST_US; i++)
         s->hist[i] = atomic_load_explicit(&shm->hist_late_us[i], memory_order_relaxed);
+    for (unsigned i = 0; i <= CP_GAP_HIST_US; i++)
+        s->gap[i] = atomic_load_explicit(&shm->hist_gap_us[i], memory_order_relaxed);
     return 0;
+}
+
+/* Print p99, p99.9 and the worst bucket of the difference of two 1 us histograms. */
+static void print_hist(const char *label, const uint32_t *now, const uint32_t *was, unsigned n)
+{
+    uint64_t total = 0, acc = 0, worst = 0, p99 = 0, p999 = 0;
+    for (unsigned i = 0; i <= n; i++) {
+        uint32_t d = now[i] - was[i];
+        total += d;
+        if (d) worst = i;
+    }
+    int got99 = 0, got999 = 0;
+    for (unsigned i = 0; i <= n && total; i++) {
+        acc += now[i] - was[i];
+        if (!got99 && acc * 100 >= total * 99) { p99 = i; got99 = 1; }
+        if (!got999 && acc * 1000 >= total * 999) { p999 = i; got999 = 1; }
+    }
+    printf("%s: p99<%llu p99.9<%llu max %s%llu us (1 us buckets; samples %llu)\n", label,
+           (unsigned long long)p99 + 1, (unsigned long long)p999 + 1, worst == n ? ">=" : "<",
+           (unsigned long long)(worst == n ? n : worst + 1), (unsigned long long)total);
 }
 
 static void print_ticks(const struct cp_ticks *t)
 {
     uint64_t age = cp_now_ns() - t->mono_ns;
-    printf("A %llu (level %u)  B %llu (level %u)  cycles %llu  late_max %llu ns  missed %llu  "
+    printf("A %llu (level %u)  B %llu (level %u)  cycles %llu  late_max %llu ns  gap_max %llu ns  missed %llu  "
            "sampler pid %u, %s (%.1f ms old)\n",
            (unsigned long long)t->ticks_a, t->level & 1u, (unsigned long long)t->ticks_b, (t->level >> 1) & 1u,
-           (unsigned long long)t->cycles, (unsigned long long)t->late_max_ns, (unsigned long long)t->missed,
+           (unsigned long long)t->cycles, (unsigned long long)t->late_max_ns, (unsigned long long)t->gap_max_ns,
+           (unsigned long long)t->missed,
            t->sampler_pid, atomic_load(&shm->hdr.pid) ? "running" : "stopped", age / 1e6);
 }
 
@@ -96,27 +120,14 @@ int main(int argc, char **argv)
 
         uint64_t da = now.t.ticks_a - was.t.ticks_a, db = now.t.ticks_b - was.t.ticks_b;
         uint64_t dc = now.t.cycles - was.t.cycles, dm = now.t.missed - was.t.missed;
-        uint64_t total = 0, worst = 0, p999 = 0, p99 = 0, acc = 0;
-        uint32_t d[CP_HIST_US + 1];
-        for (unsigned i = 0; i <= CP_HIST_US; i++) {
-            d[i] = now.hist[i] - was.hist[i];
-            total += d[i];
-            if (d[i]) worst = i;
-        }
-        for (unsigned i = 0; i <= CP_HIST_US && total; i++) {
-            acc += d[i];
-            if (!p99 && acc * 100 >= total * 99) p99 = i;
-            if (!p999 && acc * 1000 >= total * 999) { p999 = i; }
-        }
         double secs = (double)(now.t.mono_ns - was.t.mono_ns) / 1e9;
-        printf("ticks_a=%llu ticks_b=%llu cycles=%llu missed=%llu seconds=%.1f\n",
+        printf("ticks_a=%llu ticks_b=%llu cycles=%llu missed=%llu seconds=%.3f (expected cycles %.0f at %u us)\n",
                (unsigned long long)da, (unsigned long long)db, (unsigned long long)dc,
-               (unsigned long long)dm, secs);
-        printf("late_wake_us: p99<=%llu p99.9<=%llu max<%s%llu (1 us buckets; samples %llu)\n",
-               (unsigned long long)p99 + 1, (unsigned long long)p999 + 1,
-               worst == CP_HIST_US ? ">=" : "", (unsigned long long)(worst == CP_HIST_US ? CP_HIST_US : worst + 1),
-               (unsigned long long)total);
-        printf("sampler late_max since start: %llu ns\n", (unsigned long long)now.t.late_max_ns);
+               (unsigned long long)dm, secs, secs * 1e9 / CP_SAMPLE_NS, (unsigned)(CP_SAMPLE_NS / 1000));
+        print_hist("lateness vs due time", now.hist, was.hist, CP_HIST_US);
+        print_hist("gap between samples ", now.gap, was.gap, CP_GAP_HIST_US);
+        printf("sampler since start: late_max %llu ns, gap_max %llu ns\n", (unsigned long long)now.t.late_max_ns,
+               (unsigned long long)now.t.gap_max_ns);
         if (expect >= 0) {
             int ok = da == (uint64_t)expect && (db == 0 || db == (uint64_t)expect) && dm == 0;
             printf("%s: expected %lld on A%s, got A %llu, B %llu, missed %llu\n", ok ? "PASS" : "FAIL",

@@ -64,7 +64,7 @@ int main(void)
     const uint64_t N = 20000;
     struct { uint64_t sample_us; unsigned need; } cfg[] = { {200, 2}, {100, 2}, {100, 1}, {50, 2} };
     double rates[] = { 500, 1000, 1250, 1500, 2000, 2500, 3000 };
-    uint64_t jitters_us[] = { 0, 20, 50 };
+    uint64_t jitters_us[] = { 0, 20, 50, 100, 320 }; /* 320: worst hr-timer lateness measured under load (results/d1-sampler-timing.txt) */
 
     printf("Simulated counts of %llu pulses (50%% duty). Jitter = worst wake-up lateness.\n\n",
            (unsigned long long)N);

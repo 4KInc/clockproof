@@ -16,13 +16,15 @@
 
 #define CP_SHM_TICKS       "/cp_ticks"
 #define CP_SHM_MAGIC       0x4B435043u /* "CPCK" */
-#define CP_SHM_VERSION     1u
+#define CP_SHM_VERSION     2u /* 2: true lateness, gap stats, missed = samples never taken */
 
 #define CP_SAMPLE_NS       100000ull            /* default sample period: 10 kHz (see host/test_tick.c) */
 #define CP_PUBLISH_EVERY   50u                  /* publish every 50 samples = 5 ms at 10 kHz */
 #define CP_STALE_NS        50000000ull          /* heartbeat older than 50 ms = GAP */
 
 #define CP_HIST_US         500u                 /* 1 us late-wake buckets, then overflow */
+#define CP_GAP_HIST_US     1000u                /* 1 us sample-gap buckets, then overflow */
+#define CP_MAX_BACKLOG     20u                  /* samples behind before the sampler gives up on them */
 
 /* GPIO lines (BCM numbering). Wiring: pico/README.md and the main README. */
 #define CP_GPIO_A          5  /* header pin 29: Hall A "cluster feed", via the blocker switch */
@@ -34,9 +36,10 @@ struct cp_ticks {
     uint64_t ticks_a;      /* debounced rising edges on A since the sampler's object was created */
     uint64_t ticks_b;
     uint64_t mono_ns;      /* CLOCK_MONOTONIC time of this publish */
-    uint64_t late_max_ns;  /* worst wake-up lateness so far */
-    uint64_t cycles;       /* sample cycles run */
-    uint64_t missed;       /* periods skipped entirely (woke more than one period late) */
+    uint64_t late_max_ns;  /* worst lateness of a sample against its own due time (start + n * period) */
+    uint64_t cycles;       /* samples taken */
+    uint64_t missed;       /* due samples never taken (backlog of more than CP_MAX_BACKLOG abandoned) */
+    uint64_t gap_max_ns;   /* longest real interval between two consecutive samples */
     uint32_t level;        /* debounced levels: bit 0 = A, bit 1 = B */
     uint32_t sampler_pid;
 };
@@ -56,7 +59,8 @@ struct cp_hdr {
 struct cp_ticks_shm {
     struct cp_hdr hdr;
     struct cp_seq_ticks ticks;
-    _Atomic uint32_t hist_late_us[CP_HIST_US + 1];
+    _Atomic uint32_t hist_late_us[CP_HIST_US + 1];    /* lateness against the due time */
+    _Atomic uint32_t hist_gap_us[CP_GAP_HIST_US + 1]; /* interval since the previous sample */
 };
 
 /*

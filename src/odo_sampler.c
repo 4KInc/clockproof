@@ -3,16 +3,22 @@
  * (B, ABS witness) at a fixed rate on its own core, and publishes the counts
  * to /cp_ticks (seqlocked). It never talks to any other process.
  *
- *   odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m timer|spin] [-v]
+ *   odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m spin|timer] [-v] [-U user] [-N]
  *
- * Defaults: 100 us (10 kHz), 2-sample debounce, core 3, SCHED_FIFO 60, timer.
+ * Defaults: 100 us (10 kHz), 2-sample debounce, core 3, SCHED_FIFO 60, spin.
  * host/test_tick.c shows why 100 us: 200 us is exact at 1250 Hz with no margin.
  *
  * Timing: QNX ticks at 1 ms by default and aligns ordinary timer expiries to
  * that tick, so a clock_nanosleep loop could not run at 10 kHz. Mode "timer"
  * uses a high-resolution periodic timer (tolerance 1 ns; needs the
  * HIGH_RESOLUTION_TIMER ability, which root has) that sends a pulse each period.
- * Mode "spin" busy-polls the clock on the dedicated core instead.
+ * Mode "spin" (the default) busy-polls the clock on the dedicated core instead.
+ * Measured on the Pi 5 with full load on cores 0-2 (results/d1-sampler-timing.txt):
+ * the timer's samples ran up to 316 us late (gaps up to 399 us); spin stayed
+ * within 25 us late and 123 us gaps. host/test_tick.c (every sample uniformly
+ * late by up to J, harsher than the measured spread): J = 320 us loses 616 of
+ * 20,000 ticks at 1.25 kHz; J = 20 us is exact up to 2.5 kHz. Spin keeps that margin. Core 3 does nothing else, so spinning
+ * on it costs nothing.
  *
  * Needs root to map the RP1 registers and to set the timer's tolerance. Once
  * that is done (registers mapped, shared memory open, core, priority, memory
@@ -51,7 +57,7 @@ static struct cp_ticks_shm *shm;
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m timer|spin] [-v]\n"
+    fprintf(stderr, "usage: odo-sampler [-p period_us] [-d debounce] [-c core] [-r prio] [-m spin|timer] [-v]\n"
                     "                   [-U user] [-N]\n");
     exit(2);
 }
@@ -112,7 +118,7 @@ static void *verbose_thread(void *arg)
 int main(int argc, char **argv)
 {
     unsigned period_us = 100, need = 2, core = 3;
-    int prio = 60, verbose = 0, spin = 0, keep_root = 0;
+    int prio = 60, verbose = 0, spin = 1, keep_root = 0;
     const char *user = "cpsampler";
     int c;
     while ((c = getopt(argc, argv, "p:d:c:r:m:vU:N")) != -1) {
@@ -123,7 +129,8 @@ int main(int argc, char **argv)
         case 'r': prio = atoi(optarg); break;
         case 'm':
             if (strcmp(optarg, "spin") == 0) spin = 1;
-            else if (strcmp(optarg, "timer") != 0) usage();
+            else if (strcmp(optarg, "timer") == 0) spin = 0;
+            else usage();
             break;
         case 'v': verbose = 1; break;
         case 'U': user = optarg; break;
@@ -158,6 +165,7 @@ int main(int argc, char **argv)
     if (!cp_ticks_read(&shm->ticks, &t, 1000))
         memset(&t, 0, sizeof t);
     t.late_max_ns = 0;
+    t.gap_max_ns = 0;
     t.sampler_pid = (uint32_t)getpid();
 
     signal(SIGINT, on_signal);
@@ -217,15 +225,16 @@ int main(int argc, char **argv)
     }
 
     cp_deb_t da = {0}, db = {0};
-    uint64_t last_k = 0;          /* grid index of the previous sample */
-    uint64_t late_max = 0, missed = t.missed, cycles = t.cycles;
+    uint64_t n = 0;               /* index of the due time this sample serves: due = start + n*period */
+    uint64_t late_max = 0, gap_max = 0, missed = t.missed, cycles = t.cycles;
     unsigned since_publish = 0;
 
     if (spin)
         start = cp_now_ns(); /* nothing slow may run between here and the loop */
+    uint64_t prev = start;
     while (!stop) {
         if (spin) {
-            uint64_t due = start + (last_k + 1) * period_ns;
+            uint64_t due = start + (n + 1) * period_ns; /* if behind, sample back to back until caught up */
             while (cp_now_ns() < due && !stop)
                 ;
         } else {
@@ -238,20 +247,28 @@ int main(int argc, char **argv)
         uint32_t in = rp1_gpio_in_all(&g);
         uint64_t now = cp_now_ns();
 
-        /* Position on the ideal grid, from the clock (so queued or doubled
-         * pulses can't make the schedule drift). Lateness is measured from the
-         * latest grid point; jumping more than one grid point means samples
-         * were skipped, and those are counted as missed. */
-        uint64_t since = now - start;
-        uint64_t k = since / period_ns;
-        uint64_t late = since - k * period_ns;
-        if (k > last_k + 1)
-            missed += k - last_k - 1;
-        if (k > last_k)
-            last_k = k;
+        /* Every due time gets one sample, possibly late (timer pulses queue up,
+         * so a late wake is followed by back-to-back samples). Lateness is
+         * measured against this sample's own due time and may exceed a period.
+         * If the sampler falls more than CP_MAX_BACKLOG samples behind, those
+         * samples are abandoned and counted as missed. What decides whether a
+         * tick can be lost is the real gap between consecutive samples. */
+        n++;
+        uint64_t k = (now - start) / period_ns; /* latest due time already passed */
+        if (k > n + CP_MAX_BACKLOG) {
+            missed += k - n;
+            n = k;
+        }
+        uint64_t due = start + n * period_ns;
+        uint64_t late = now > due ? now - due : 0;
+        uint64_t gap = now - prev;
+        prev = now;
         if (late > late_max) late_max = late;
-        uint64_t us = late / 1000u;
+        if (gap > gap_max) gap_max = gap;
+        uint64_t us = late / 1000u, gus = gap / 1000u;
         atomic_fetch_add_explicit(&shm->hist_late_us[us < CP_HIST_US ? us : CP_HIST_US], 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&shm->hist_gap_us[gus < CP_GAP_HIST_US ? gus : CP_GAP_HIST_US], 1,
+                                  memory_order_relaxed);
         cycles++;
 
         if (cp_deb_step(&da, in >> CP_GPIO_A, need)) {
@@ -267,6 +284,7 @@ int main(int argc, char **argv)
             t.seq++;
             t.mono_ns = now;
             t.late_max_ns = late_max;
+            t.gap_max_ns = gap_max;
             t.cycles = cycles;
             t.missed = missed;
             t.level = (uint32_t)da.level | ((uint32_t)db.level << 1);
@@ -278,6 +296,7 @@ int main(int argc, char **argv)
     t.seq++;
     t.mono_ns = cp_now_ns();
     t.late_max_ns = late_max;
+    t.gap_max_ns = gap_max;
     t.cycles = cycles;
     t.missed = missed;
     cp_ticks_write(&shm->ticks, &t);
@@ -285,8 +304,8 @@ int main(int argc, char **argv)
     if (!spin) timer_delete(timer);
     stop = 1;
     if (verbose) pthread_join(vt, NULL);
-    fprintf(stderr, "odo-sampler: stopped. A %llu B %llu cycles %llu late_max %llu ns missed %llu\n",
+    fprintf(stderr, "odo-sampler: stopped. A %llu B %llu cycles %llu late_max %llu ns gap_max %llu ns missed %llu\n",
             (unsigned long long)t.ticks_a, (unsigned long long)t.ticks_b, (unsigned long long)cycles,
-            (unsigned long long)late_max, (unsigned long long)missed);
+            (unsigned long long)late_max, (unsigned long long)gap_max, (unsigned long long)missed);
     return 0;
 }
