@@ -1,0 +1,19 @@
+# D4 filesystem and block-driver settings on the dedicated Pi, 2026-12-06 14:53 CST (Mac time). Output verbatim.
+
+$ mount
+ifs on / type ifs 
+/dev/hd0t179 on /data type qnx6 
+/dev/hd0t12 on /boot type dos (fat16) 
+/dev/hd0t178 on /usr type qnx6 
+/dev/shmem on /dev/shmem type shmem 
+
+$ df -h /data /usr
+/dev/hd0t179                 31G      1.8G       29G       7%  /data/          
+/dev/hd0t178                9.9G      3.8G      6.1G      39%  /usr/           
+
+$ sudo pidin -p devb-sdmmc-bcm2712 arg
+     pid Arguments
+   28677 devb-sdmmc-bcm2712 cam cam user=20:20 blk cache=64M,auto=partition,vnode=2000,ncache=2000,commit=low sdio addr=0x1000fff000,irq=305 disk name=hd 
+
+# The mount table shows no per-mount options. The block driver runs with blk commit=low;
+# whether an fsync after each record survives a power pull at that setting is what M7 measures.

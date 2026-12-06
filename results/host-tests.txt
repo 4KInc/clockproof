@@ -1,0 +1,151 @@
+# Host test run, 2026-12-06 14:52 CST, commit 40d0321, macOS. `make host-test`, output verbatim.
+
+./build/host/test_tick
+Simulated counts of 20000 pulses (50% duty). Jitter = worst wake-up lateness.
+
+sample / deb   jitter       500Hz    1000Hz    1250Hz    1500Hz    2000Hz    2500Hz    3000Hz
+ 200us / 2      0us        exact     exact     exact    -13333    -19999    -20000    -20000
+ 200us / 2     20us        exact     exact     exact    -13333    -18606    -20000    -19526
+ 200us / 2     50us        exact     exact     exact    -13333    -17627    -20000    -18543
+ 100us / 2      0us        exact     exact     exact     exact     exact     exact    -13333
+ 100us / 2     20us        exact     exact     exact     exact     exact     -5790    -13333
+ 100us / 2     50us        exact     exact     exact     exact     exact    -10057    -13333
+ 100us / 1      0us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1     20us        exact     exact     exact     exact     exact     exact     exact
+ 100us / 1     50us        exact     exact     exact     exact     exact     exact     exact
+  50us / 2      0us        exact     exact     exact     exact     exact     exact     exact
+  50us / 2     20us        exact     exact     exact     exact     exact     exact     exact
+  50us / 2     50us        exact     exact     exact     exact     exact     exact     exact
+
+tick simulation OK
+./build/host/test_chain
+device id vector: 50919236885f866dc87b144f46db95ad
+89 checks, 0 failures
+./build/host/test_notary
+healthy 10 min: 0 events after GENESIS, 61 records
+dropouts of 0.1-1.5 s every 6 s, 40 of them: 0 events
+blocker: BLOCKER_SUSPECT 2.1 s after A stopped (simulated)
+blocker: 80400 mm not counted (truth 80450 mm)
+blocker fitted while parked: suspect 2.1 s after driving off (simulated)
+scaled 9/10: detected 2.2 s after onset, window ratio 0.909; episode 24200 mm not counted (truth 24200)
+scaled 8/10: detected 2.2 s after onset, window ratio 0.823; episode 48400 mm not counted (truth 48400)
+scaled 6/10: detected 2.2 s after onset, window ratio 0.656; episode 96750 mm not counted (truth 96750)
+model: fixed tolerance 0.95-1.05 (no trained model)
+21411 checks, 0 failures
+rm -rf build/host/notary-demo && ./build/host/test_notary mkdemo build/host/notary-demo build/host/notary-demo.bin
+notary demo: 36 records, 0.679 km -> build/host/notary-demo.bin
+.venv/bin/python tools/cp-verify.py build/host/notary-demo.bin build/host/notary-demo/key.pub --no-colour
+   seq  boot       km (A)       km (B)  event
+     0     1        0.000        0.000  GENESIS           calibration 50000 um/tick
+     4     1        0.120        0.129  BLOCKER_SUSPECT   A stopped, B moving; >= 8.4 m driven, not counted
+     5     1        0.121        0.161  BLOCKER_CLEAR     episode over; 40.4 m driven, not counted
+     8     1        0.206        0.249  SCALED_FEED       A/B = 0.716 over the last 10.6 m of B; 3.0 m of it not counted
+    11     1        0.260        0.332  SCALED_FEED_CLEAR episode over: A/B = 0.656; 32.3 m driven, not counted
+    13     1        0.340        0.410  SENSOR_MISMATCH   A ahead of witness B: A/B = 1.188
+    16     1        0.415        0.480  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+    17     1        0.416        0.481  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+    18     1        0.455        0.520  TAMPER_ATTEMPT    pid 4242 uid 1001 tried write: refused with EPERM
+    19     1        0.455        0.520  GAP               sampler heartbeat stale, 60.0 ms
+    20     1        0.459        0.524  RESUME            after sampler heartbeat stale
+    21     1        0.479        0.544  COUNTER_RESET     sampler counters went backwards (A+B, sampler pid 222); odometer kept, counting restarted from the new counters
+    22     1        0.519        0.584  ANCHORED          registry acknowledged up to seq 21 (registry time 1700000000, as reported)
+    23     1        0.519        0.584  GAP               notary restart
+    24     1        0.519        0.584  RESUME            after notary restart
+    26     1        0.559        0.624  SHUTDOWN          
+    27     2        0.559        0.624  BOOT              clean start after SHUTDOWN at seq 26
+    29     3        0.599        0.664  POWERLOSS         previous boot ended without SHUTDOWN (last seq 28)
+    31     3        0.638        0.703  GAP               notary restart
+    32     3        0.638        0.703  RESUME            after notary restart
+    33     3        0.638        0.703  CONFIG            calibration changed to 50500 um/tick
+    35     3        0.679        0.744  SHUTDOWN          
+
+format v2, records 36, boots 3, odometer 0.679 km
+device 50919236885f866dc87b144f46db95ad
+witness B is 64.8 m ahead of the odometer
+events: ANCHORED 1, BLOCKER_CLEAR 2, BLOCKER_SUSPECT 2, BOOT 1, CONFIG 1, COUNTER_RESET 1, GAP 3, GENESIS 1, POWERLOSS 1, RESUME 3, SCALED_FEED 1, SCALED_FEED_CLEAR 1, SENSOR_MISMATCH 1, SHUTDOWN 2, TAMPER_ATTEMPT 1
+key 36bb:8093:98f5:408f:b833:0859:8704:f4f5
+CHAIN OK: 36 records, every link and signature verified
+rm -rf build/host/demo && ./build/host/test_chain mkdemo build/host/demo build/host/demo.bin
+mkdemo: 30 records -> build/host/demo.bin (public key build/host/demo/key.pub)
+.venv/bin/python tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --no-colour
+   seq  boot       km (A)       km (B)  event
+     0     1        0.000        0.000  GENESIS           calibration 500000 um/tick
+     7     1        0.600        0.600  TAMPER_ATTEMPT    pid 4242 uid 1001 tried write: refused with EPERM
+    11     1        0.900        0.904  BLOCKER_SUSPECT   A stopped, B moving; >= 4.0 m driven, not counted
+    15     1        0.900        1.204  BLOCKER_CLEAR     episode over; 304.0 m driven, not counted
+    18     1        1.100        1.404  SHUTDOWN          
+    19     2        1.100        1.404  BOOT              clean start after SHUTDOWN at seq 18
+    24     3        1.500        1.804  POWERLOSS         previous boot ended without SHUTDOWN (last seq 23)
+    25     3        1.550        1.854  GAP               notary restart, 350.0 ms
+    26     3        1.550        1.854  RESUME            after notary restart
+    29     3        1.850        2.154  CHECKPOINT        
+
+format v2, records 30, boots 3, odometer 1.850 km
+device 50919236885f866dc87b144f46db95ad
+witness B is 304.0 m ahead of the odometer
+events: BLOCKER_CLEAR 1, BLOCKER_SUSPECT 1, BOOT 1, GAP 1, GENESIS 1, POWERLOSS 1, RESUME 1, SHUTDOWN 1, TAMPER_ATTEMPT 1
+key 3826:f97b:4d62:f78b:d3ae:a3d3:68d1:d985
+CHAIN OK: 30 records, every link and signature verified
+! .venv/bin/python tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --tamper-demo --no-colour
+tamper demo: flipped the low bit of dist_mm in record 15 (file offset 2968)
+
+CHAIN INVALID: record 15: signature invalid
+.venv/bin/python -m unittest discover -s tools -p 'test_*.py' -v
+test_clean_verified_with_registry (test_certificate.CertificateTests.test_clean_verified_with_registry) ... ok
+test_fork (test_certificate.CertificateTests.test_fork) ... ok
+test_html_escapes_untrusted_text (test_certificate.CertificateTests.test_html_escapes_untrusted_text) ... ok
+test_no_registry_says_so (test_certificate.CertificateTests.test_no_registry_says_so) ... ok
+test_not_enrolled (test_certificate.CertificateTests.test_not_enrolled) ... ok
+test_rolled_back (test_certificate.CertificateTests.test_rolled_back) ... ok
+test_stale_is_reported (test_certificate.CertificateTests.test_stale_is_reported) ... ok
+test_tampered (test_certificate.CertificateTests.test_tampered) ... ok
+test_truncated_export (test_certificate.CertificateTests.test_truncated_export) ... ok
+test_unknown_key (test_certificate.CertificateTests.test_unknown_key) ... ok
+test_chain_rule_checked_after_anchor (test_registry.RegistryTests.test_chain_rule_checked_after_anchor) ... ok
+test_enroll_trust_on_first (test_registry.RegistryTests.test_enroll_trust_on_first) ... ok
+test_enroll_v1_refused (test_registry.RegistryTests.test_enroll_v1_refused) ... ok
+test_enroll_wrong_vin (test_registry.RegistryTests.test_enroll_wrong_vin) ... ok
+test_every_decision_logged (test_registry.RegistryTests.test_every_decision_logged) ... ok
+test_fork_does_not_chain_from_anchor (test_registry.RegistryTests.test_fork_does_not_chain_from_anchor) ... ok
+test_fork_same_seq_different_hash (test_registry.RegistryTests.test_fork_same_seq_different_hash) ... ok
+test_invalid_signature (test_registry.RegistryTests.test_invalid_signature) ... ok
+test_not_enrolled (test_registry.RegistryTests.test_not_enrolled) ... ok
+test_ok_continues_and_advances (test_registry.RegistryTests.test_ok_continues_and_advances) ... ok
+test_resend_gap (test_registry.RegistryTests.test_resend_gap) ... ok
+test_rollback_by_km_only (test_registry.RegistryTests.test_rollback_by_km_only)
+Restored copy that has since written MORE records than the anchor, but fewer km. ... ok
+test_rollback_restored_copy (test_registry.RegistryTests.test_rollback_restored_copy)
+Card image taken at seq 9, car drives to seq 29 and uploads, image is restored. ... ok
+test_stale (test_registry.RegistryTests.test_stale) ... ok
+test_tcp_round_trip (test_registry.RegistryTests.test_tcp_round_trip) ... ok
+test_unknown_key (test_registry.RegistryTests.test_unknown_key) ... ok
+test_continue_rollback_fork_and_outage (test_uplink.UplinkTests.test_continue_rollback_fork_and_outage) ... ok
+test_not_enrolled (test_uplink.UplinkTests.test_not_enrolled) ... ok
+test_anchored_rules (test_verify.VerifyTests.test_anchored_rules) ... ok
+test_boot_rules (test_verify.VerifyTests.test_boot_rules) ... ok
+test_c_demo_chain (test_verify.VerifyTests.test_c_demo_chain) ... ok
+test_c_notary_demo_chain (test_verify.VerifyTests.test_c_notary_demo_chain)
+The notary core's demo run: every rule's records, verified independently. ... ok
+test_cli_exit_codes (test_verify.VerifyTests.test_cli_exit_codes) ... ok
+test_deleted_record (test_verify.VerifyTests.test_deleted_record) ... ok
+test_device_id_rules (test_verify.VerifyTests.test_device_id_rules) ... ok
+test_device_id_vector (test_verify.VerifyTests.test_device_id_vector) ... ok
+test_first_must_be_genesis (test_verify.VerifyTests.test_first_must_be_genesis) ... ok
+test_flip_any_body_byte (test_verify.VerifyTests.test_flip_any_body_byte) ... ok
+test_genesis_names_other_key (test_verify.VerifyTests.test_genesis_names_other_key) ... ok
+test_good_v2 (test_verify.VerifyTests.test_good_v2) ... ok
+test_mixed_versions (test_verify.VerifyTests.test_mixed_versions) ... ok
+test_partial (test_verify.VerifyTests.test_partial) ... ok
+test_reordered_prev_hash (test_verify.VerifyTests.test_reordered_prev_hash) ... ok
+test_resigned_rollback (test_verify.VerifyTests.test_resigned_rollback) ... ok
+test_self_named_key (test_verify.VerifyTests.test_self_named_key) ... ok
+test_tamper_errno_is_reported_not_assumed (test_verify.VerifyTests.test_tamper_errno_is_reported_not_assumed) ... ok
+test_ticks_backwards_needs_counter_reset (test_verify.VerifyTests.test_ticks_backwards_needs_counter_reset) ... ok
+test_unknown_flags (test_verify.VerifyTests.test_unknown_flags) ... ok
+test_v1_still_explained (test_verify.VerifyTests.test_v1_still_explained) ... ok
+test_wrong_key (test_verify.VerifyTests.test_wrong_key) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 3.040s
+
+OK
