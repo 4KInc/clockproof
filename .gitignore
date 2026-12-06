@@ -1,0 +1,11 @@
+build/
+docs/local/
+qnx800/
+.qnx/
+*.img
+keys/
+*.key
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
