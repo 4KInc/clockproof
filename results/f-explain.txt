@@ -1,0 +1,56 @@
+# Part F explainer runs, 2026-12-06 15:05 CST, on the Part F commit. Output verbatim; 'check:' lines are the checker's findings (stderr).
+# Model Qwen3-4B Q4_K_M (sha256 7485fe6f...fdf5), llama.cpp 1.1.1 build 12977, --offline, temp 0, seed 0, Apple M1 Max.
+
+$ tools/cp-explain.py build/registry/before-restore.bin --db build/registry/registry.sqlite --stale 100000000 --lang en --html results/f-certificate-genuine-en.html
+wrote results/f-certificate-genuine-en.html
+verdict (verifier): VERIFIED
+explanation (model, en):
+Verdict VERIFIED: every signature, link and chain rule checks out up to record 105 [seq 105]. The last record, 105, shows 0.000 km [seq 105]. The registry vouches for the history up to record 104; records 105 to 105 are checked by signature only [seq 104, 105]. In signed episodes, 17 attempts to write to the odometer were refused and signed [seq 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].
+real 4.17
+user 1.84
+sys 0.45
+
+$ tools/cp-explain.py build/registry/restored.bin --db build/registry/registry.sqlite --stale 100000000 --lang en --html results/f-certificate-rollback-en.html
+wrote results/f-certificate-rollback-en.html
+verdict (verifier): ROLLBACK
+explanation (model, en):
+Verdict ROLLBACK: This history is valid on its own, but the registry has already seen this car at 0.000 km (record 104); This copy ends at 0.000 km (record 83): it is an older copy [seq 83, 104]. The last record, 83, shows 0.000 km [seq 83]. The registry vouches for the history up to record 104; record 104 is anchored at 0.000 km [seq 104]. In signed episodes, 17 attempts to write to the odometer were refused and signed [seq 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].
+real 4.66
+user 2.10
+sys 0.50
+
+$ tools/cp-explain.py build/registry/restored.bin --db build/registry/registry.sqlite --stale 100000000 --lang de --html results/f-certificate-rollback-de.html
+  check: sentence 3: number '104' is not in any fact it cites
+wrote results/f-certificate-rollback-de.html
+verdict (verifier): ROLLBACK
+explanation (template, de):
+Ergebnis ROLLBACK: Das Register hat bereits Datensatz 104 bei 0,000 km verankert, diese Kopie endet aber bei Datensatz 83; sie ist eine ältere Kopie [seq 83, 104]. Der letzte Datensatz, 83, zeigt 0,000 km [seq 83]. Abgewiesene und signierte Schreibversuche auf den Kilometerstand: 17 [seq 4, 6, 7, 8, 9, 22].
+real 5.72
+user 2.04
+sys 0.55
+
+$ tools/cp-explain.py build/registry/forked.bin --db build/registry/registry.sqlite --stale 100000000 --lang fr
+  check: numbers written as words, which cannot be checked: deux, sept
+verdict (verifier): FORK
+explanation (template, fr):
+Verdict FORK : cet historique diffère de celui que le registre a ancré jusqu'à l'enregistrement 104 [seq 104]. Le dernier enregistrement, 123, indique 0,000 km [seq 123]. Tentatives d'écriture dans le compteur, refusées et signées : 17 [seq 4, 6, 7, 8, 9, 22].
+real 4.46
+user 1.94
+sys 0.48
+
+$ tools/cp-explain.py build/host/notary-demo.bin --pubkey build/host/notary-demo/key.pub --lang pl
+verdict (verifier): VERIFIED
+explanation (model, pl):
+Werdykt VERIFIED: każdy podpis, każde powiązanie i każda reguła łańcucha są poprawne aż do rekordu 35 [seq 35]. Ostatni rekord, 35, wskazuje 0,679 km [seq 35]. Brak poświadczenia rejestracji, więc to może być starsza kopia historii [seq 35]. W podpisanych epizodach przejechano 72,7 m, których nie zliczono [seq 5, 11]. Liczba odrzuconych i podpisanych prób zapisu licznika: 1 [seq 18].
+real 4.01
+user 1.65
+sys 0.47
+
+$ tools/cp-explain.py build/host/notary-demo.bin --pubkey build/host/notary-demo/key.pub --lang it --html results/f-certificate-demo-it.html
+wrote results/f-certificate-demo-it.html
+verdict (verifier): VERIFIED
+explanation (model, it):
+Esito VERIFIED: ogni firma, ogni collegamento e ogni regola della catena sono validi fino al record 35 [seq 35]. L'ultimo record, 35, indica 0,679 km [seq 35]. Nessun registro è stato consultato, quindi questo potrebbe essere una copia più vecchia della storia [seq 35]. In episodi firmati sono stati percorsi 72,7 m senza essere conteggiati [seq 5, 11]. Tentativi di scrittura sul contachilometri, rifiutati e firmati: 1 [seq 18].
+real 3.81
+user 1.74
+sys 0.45

@@ -41,6 +41,10 @@ already seen.
    registry's state into a one-page certificate. `tools/cp-verify.py` repeats every
    signature and link check with an independent implementation (PyNaCl), so the
    buyer need not trust the car's code.
+   Optionally, `tools/cp-explain.py` adds a short explanation in the buyer's
+   language, written by a small open-weight model run locally and offline, checked
+   number by number against the verifier's facts, with a fixed template as the
+   fallback. It never decides the verdict. See [`docs/EXPLAIN.md`](docs/EXPLAIN.md).
 
 ## Proof
 
@@ -61,6 +65,7 @@ yet measured says so.
 | Both feeds cut, IMU rule (M6) | **not measured yet** | |
 | Power pull mid-spin (M7) | **not measured yet**; filesystem settings logged | [`d4-mounts.txt`](results/d4-mounts.txt) |
 | Scaled feed on the real rig (M9) | **not measured yet** | |
+| Explanation grounded in the facts (Part F) | 6 runs on Pi and demo chains in 6 languages: 4 model texts passed the checker, 2 were rejected (a true number cited to the wrong record; numbers spelled out) and replaced by the template; 3.8-5.7 s each on an M1 Max | [`f-explain.txt`](results/f-explain.txt) |
 | Full card-image restore (M10) | **not measured yet**; the directory-restore version above is | |
 
 The Pi-side runs so far had no sensors connected, so their records read 0.000 km;
