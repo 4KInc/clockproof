@@ -174,6 +174,11 @@ It reports accuracy holding out one whole recording at a time and writes
 `include/cp_motion_model_gen.h`; rebuild and deploy. Without that file the notary
 reports P(moving) as n/a and the both-feeds rule cannot fire. Pico pulse generator: [`pico/README.md`](pico/README.md).
 
+Rig tests, one command each, prompting for the hands-on steps and writing evidence and a
+PASS/FAIL report to `results/rig/`: `tools/cp-rig.py m1 magnet|pico` (inputs),
+`tools/cp-rig.py m5` (blocker switch: latency per flip, then 10 minutes without a false
+alarm), `tools/cp-rig.py m7` (power pulls), and `tools/run-m2.sh` (the counting gate).
+
 Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
 --tamper-demo` (one flipped byte), `scripts/target/cp-attack.py` (every write path).
 
