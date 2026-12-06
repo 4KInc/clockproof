@@ -331,9 +331,17 @@ def render_html(f, explanation=None):
         regi_html = "<p>No registry was consulted.</p>"
     expl = ""
     if explanation:
-        expl = ('<h2>Plain-language explanation</h2><p class="sub">AI-generated explanation of the verified facts '
-                f'above ({_esc(explanation.get("language", "en"))}, {_esc(explanation.get("source", ""))}). '
-                'It does not decide the verdict.</p>' + "".join(f"<p>{_esc(p)}</p>" for p in explanation["paragraphs"]))
+        if explanation.get("source") == "model":
+            label = ("AI-generated explanation of the verified facts above "
+                     f"({_esc(explanation.get('model') or 'local model')}, run offline; language "
+                     f"{_esc(explanation.get('language', 'en'))}). Every number and record it cites was checked "
+                     "against the facts. It does not decide the verdict.")
+        else:
+            label = ("Template explanation of the verified facts above (language "
+                     f"{_esc(explanation.get('language', 'en'))}). The AI-generated text was not used: "
+                     "it did not pass the fact check, or no model was run. It does not decide the verdict.")
+        expl = ('<h2>Plain-language explanation</h2><p class="sub">' + label + '</p>'
+                + "".join(f"<p>{_esc(p)}</p>" for p in explanation["paragraphs"]))
     generated = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -350,8 +358,8 @@ def render_html(f, explanation=None):
 <h2>What was checked</h2><ul class="checks">{checks}</ul>
 <h2>What this certificate cannot tell you</h2><ul class="checks">{nots}</ul>
 <h2>Registry</h2>{regi_html}
-<h2>Events</h2>{events}
 {expl}
+<h2>Events</h2>{events}
 <footer>Check it yourself: <span class="mono">tools/cp-verify.py chain.bin key.pub</span> reproduces every
 signature and link check with an independent implementation.</footer>
 </main></body></html>
