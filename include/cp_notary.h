@@ -98,6 +98,7 @@ typedef struct {
     uint64_t last_anchor;           /* UINT64_MAX = none */
     uint64_t tamper_window_ns;
     uint32_t tamper_in_window, tamper_suppressed;
+    uint32_t tamper_signed;         /* TAMPER_ATTEMPT records signed since start */
 
     /* counts for status */
     uint64_t events;

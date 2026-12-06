@@ -400,6 +400,7 @@ int cp_notary_tamper(cp_notary_t *n, uint64_t now, uint32_t pid, uint32_t uid, u
         return CP_OK;
     }
     n->tamper_in_window++;
+    n->tamper_signed++;
     EMIT(n, CP_TAMPER_ATTEMPT, pid, CP_TAMPER_AUX2(uid, path, err));
     return CP_OK;
 }

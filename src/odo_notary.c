@@ -133,13 +133,13 @@ static size_t status_json(char *b, size_t n)
     return (size_t)snprintf(b, n,
         "{\"km\":%.3f,\"km_b\":%.3f,\"boot\":%llu,\"seq\":%llu,\"hash\":\"%s\",\"anchor\":%lld,"
         "\"in_gap\":%d,\"blocker\":%d,\"scaled\":%d,\"ratio_ppm\":%u,\"model\":\"%s\",\"events\":%llu,"
-        "\"last_event\":\"%s\",\"tamper_suppressed\":%u,\"sampler_pid\":%u,\"sampler_late_max_ns\":%llu,"
+        "\"last_event\":\"%s\",\"tamper_signed\":%u,\"tamper_suppressed\":%u,\"sampler_pid\":%u,\"sampler_late_max_ns\":%llu,"
         "\"sampler_gap_max_ns\":%llu,\"sampler_missed\":%llu,\"notary_uid\":%u,\"abilities_denied\":%d}\n",
         N.um_a / 1e9, N.um_b / 1e9, (unsigned long long)N.boot_id, (unsigned long long)(C.n - 1), hash,
         N.last_anchor == UINT64_MAX ? -1LL : (long long)N.last_anchor,
         N.in_gap, N.blk_ab || N.blk_imu, N.scaled, N.last_ratio_ppm, N.cfg.model->source,
         (unsigned long long)N.events, N.events ? cp_type_name(N.last_event) : "",
-        N.tamper_suppressed, last_ticks.sampler_pid, (unsigned long long)last_ticks.late_max_ns,
+        N.tamper_signed, N.tamper_suppressed, last_ticks.sampler_pid, (unsigned long long)last_ticks.late_max_ns,
         (unsigned long long)last_ticks.gap_max_ns, (unsigned long long)last_ticks.missed, (unsigned)getuid(), abilities_denied);
 }
 

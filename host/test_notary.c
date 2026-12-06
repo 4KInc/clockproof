@@ -531,12 +531,14 @@ static void test_anchor_and_tamper(void)
     for (int i = 0; i < 12; i++) CHECK(cp_notary_tamper(&s.n, s.now, 4242, 1001, 2, 1) == CP_OK);
     CHECK(count(&s, CP_TAMPER_ATTEMPT, from) == 5);
     CHECK(s.n.tamper_suppressed == 7);
+    CHECK(s.n.tamper_signed == 5);
     cp_record_t r;
     CHECK(find(&s, CP_TAMPER_ATTEMPT, from, &r) >= 0);
     CHECK(r.aux == 4242 && (r.aux2 & 0xffffffffu) == 1001 && ((r.aux2 >> 32) & 0xffff) == 2 && (r.aux2 >> 48) == 1);
     s.now += 1100000000ull;
     CHECK(cp_notary_tamper(&s.n, s.now, 4242, 1001, 3, 13) == CP_OK);
     CHECK(count(&s, CP_TAMPER_ATTEMPT, from) == 6);
+    CHECK(s.n.tamper_signed == 6);
     sim_done(&s);
 }
 
