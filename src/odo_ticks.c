@@ -9,6 +9,15 @@
  *                             With -n, exit 0 only if A (and B, if it moved) counted
  *                             exactly N and no sample was missed.
  *
+ *   odo-ticks -t MS           trace: "T mono_ns ticks_a ticks_b level" every MS ms when a count
+ *                             or level changed, and at least once a second, until killed.
+ *                             mono_ns is the sampler's publish time (CLOCK_MONOTONIC, the
+ *                             clock records are stamped with), so the rig tests can time
+ *                             a rule against the moment A stopped (tools/cp-rig.py).
+ *   odo-ticks -m LABEL        print "M now_ns LABEL" (CLOCK_MONOTONIC now): a mark for the trace.
+ *
+ * Every mode only reads the shared memory (seqlock): the sampler never waits on it.
+ *
  * M2: odo-ticks -s /tmp/m2.snap; run the Pico + odo-load; odo-ticks -d /tmp/m2.snap -n 1000000
  */
 #include <stdio.h>
@@ -74,19 +83,25 @@ static void print_ticks(const struct cp_ticks *t)
 
 int main(int argc, char **argv)
 {
-    int watch = 0, c;
-    const char *save = NULL, *diff = NULL;
+    int watch = 0, c, trace_ms = 0;
+    const char *save = NULL, *diff = NULL, *mark = NULL;
     long long expect = -1;
-    while ((c = getopt(argc, argv, "ws:d:n:")) != -1) {
+    while ((c = getopt(argc, argv, "ws:d:n:t:m:")) != -1) {
         switch (c) {
         case 'w': watch = 1; break;
         case 's': save = optarg; break;
         case 'd': diff = optarg; break;
         case 'n': expect = atoll(optarg); break;
+        case 't': trace_ms = atoi(optarg); break;
+        case 'm': mark = optarg; break;
         default:
-            fprintf(stderr, "usage: odo-ticks [-w] [-s FILE] [-d FILE [-n N]]\n");
+            fprintf(stderr, "usage: odo-ticks [-w] [-s FILE] [-d FILE [-n N]] [-t MS] [-m LABEL]\n");
             return 2;
         }
+    }
+    if (mark) {   /* needs no sampler */
+        printf("M %llu %s\n", (unsigned long long)cp_now_ns(), mark);
+        return 0;
     }
     shm = cp_shm_attach(CP_SHM_TICKS, sizeof *shm, 1000);
     if (!shm) {
@@ -136,6 +151,26 @@ int main(int argc, char **argv)
             return ok ? 0 : 1;
         }
         return 0;
+    }
+
+    if (trace_ms > 0) {
+        struct cp_ticks last = { 0 };
+        uint64_t last_print = 0;
+        struct timespec ts = { trace_ms / 1000, (long)(trace_ms % 1000) * 1000000L };
+        printf("# odo-ticks trace every %d ms: T mono_ns ticks_a ticks_b level\n", trace_ms);
+        for (;;) {
+            struct cp_ticks t;
+            if (cp_ticks_read(&shm->ticks, &t, 100) &&
+                (t.ticks_a != last.ticks_a || t.ticks_b != last.ticks_b || t.level != last.level ||
+                 t.mono_ns - last_print >= 1000000000ull || !last_print)) {
+                printf("T %llu %llu %llu %u\n", (unsigned long long)t.mono_ns, (unsigned long long)t.ticks_a,
+                       (unsigned long long)t.ticks_b, t.level);
+                fflush(stdout);
+                last = t;
+                last_print = t.mono_ns;
+            }
+            nanosleep(&ts, NULL);
+        }
     }
 
     do {
