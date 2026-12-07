@@ -1,0 +1,79 @@
+# M7 power-pull test, STATIONARY run (wheel not turning). 2026-12-07.
+# Times: the live script header is Mac local (CST); the chain and status figures are the
+# Pi's own clock (TIMEZONE=UTC0). Outputs copied from the session; "..." marks omissions.
+#
+# Result: PARTIAL, and NOT the full M7 exit test. Four power pulls were run with the stack
+# running but the wheel stopped. The chain survived every pull and the complete on-disk
+# chain (16,044 records) verifies end to end on the Mac, with exactly one POWERLOSS per
+# pull and no corruption. Because the wheel was not turning this shows the durability and
+# integrity property only; it does NOT measure "distance lost <= one checkpoint interval"
+# while moving, which needs the rig. The run was cut short at pull 5 (tooling, see below),
+# and afterwards the Pi's USB/RP1 stack wedged (an OS-image fault, not Clockproof).
+#
+# The README M7 row stays "not measured yet (needs the rig)". This file records what the
+# stationary run did establish.
+
+## 1. The four pulls (live, tools/cp-rig.py m7; wheel stopped, so loss is trivially 0)
+# Stack running, a refused-write load appending TAMPER_ATTEMPT records throughout, the
+# Mac registry anchoring. Each pull: unplug USB-C, wait, replug; the script restarts the
+# stack, re-exports the chain and checks it.
+M7 power pulls, 2026-12-07 01:58:42; chain at start 211 records
+pull   reported  durable   POWERLOSS   loss m     allowed m   speed     result
+1      430       430       431         0.000      0.000       0.00      PASS (verifies)    (back up 24 s)
+2      961       961       962         0.000      0.000       0.00      PASS (verifies)    (back up 25 s)
+3      1257      1257      1258        0.000      0.000       0.00      PASS (verifies)    (back up 20 s)
+4      1621      1621      1622        0.000      0.000       0.00      PASS (verifies)    (back up 20 s)
+# "reported" = last seq the car reported before the pull; "durable" = last seq that survived
+# (the POWERLOSS record points at it). reported == durable every time: nothing reported was lost.
+# loss/allowed/speed are 0 because the wheel was stopped.
+
+## 2. Pull 5 was never evaluated (tooling, not the device)
+# The script was run inside a background monitor with a one-hour cap; the hour elapsed at
+# pull 5 and the monitor killed the script. Pull 5 is therefore not in the results table.
+# The notary writes POWERLOSS on the NEXT boot, and after pull 5 nothing restarted the
+# stack, so there is also no 5th POWERLOSS in the chain (see section 3).
+
+## 3. Full on-disk chain verified on the Mac (the definitive check)
+# chain.log pulled from the Pi over qconn (launcher service), byte-exact: the Pi's sha256
+# matched the Mac's. The private key was never read; only key.pub and the signed records.
+Pi:  sha256(/data/cp/chain.log) = 5f8b27fff11f6265ff350e14e94e04e86324755af11ce55066bbb262b4e3704f
+Mac: sha256(received bytes)     = 5f8b27fff11f6265ff350e14e94e04e86324755af11ce55066bbb262b4e3704f
+# export = "CLKPRF01" + pubkey(32) + chain.log; pubkey (base64) saVCB+OeIhwosqFQ0ITjYrf9smdEohazQtY/OWxTk+c=
+$ cpchain.verify_export(export, pubkey)
+VERIFY OK: 16044 records, all hash links + signatures valid
+warnings: none
+  GENESIS          1
+  BOOT             4
+  POWERLOSS        4      (seq 431, 962, 1258, 1622 -- one per pull above)
+  CHECKPOINT       117
+  TAMPER_ATTEMPT   13199
+  ANCHORED         2670
+last record: seq 16043  TAMPER_ATTEMPT
+# 3,080,448 bytes / 192-byte record = 16,044 records exactly; no torn final record.
+# Independent corroboration: the Mac registry anchored this chain live up to seq 16040
+# (the registry verifies every signature before anchoring).
+# Evidence: results/rig/m7-20261207-015841/ (chain-after-pull-1..4.bin, chain-ondisk-16044.bin).
+
+## 4. After the run: the Pi's USB/RP1 stack wedged (OS image, not Clockproof)
+# Diagnosed over qconn (ssh logins were refused). NOT the SD card and NOT the odometer:
+#   - io-usb-otg (the USB host stack, behind RP1) wedged: dozens of processes REPLY-blocked
+#     on it; usblauncher kept re-launching the RP1 device drivers (io-hid, i2c, spi, drm)
+#     via `on`, piling up stuck requests. ssh session setup touches a wedged driver node and
+#     hangs, so logins were dropped; `ls /` hung the same way while `ls /data/...` worked.
+#   - devb-sdmmc (SD-card driver) was healthy and idle; /data read perfectly; the chain and
+#     keys were intact (section 3).
+#   - A full cold power cycle (power off, wait ~30 s to reset RP1, power on) cleared it and
+#     ssh worked again -- but the wedge re-formed within minutes (REPLY-blockers 4 -> 16,
+#     driver instances 1 -> 4), and `on` hung, so the stack could not be restarted.
+# Conclusion: the four ungraceful pulls left this card's running image unstable in the
+# RP1/USB bring-up. The fix is a fresh reflash (the spare card). Clockproof's data and chain
+# were unaffected throughout.
+
+## 5. What this run shows / does not show
+# Shows:     the chain survives repeated hard power cuts with the stack running -- every
+#            reported record was durable, one POWERLOSS per pull, and all 16,044 records
+#            verify independently on the Mac against the device key.
+# Does NOT:  measure distance lost per pull while moving (wheel was stopped); complete the
+#            10-pull M7 exit test (4 pulls done); exercise the IMU/GPIO under motion.
+# For the real M7: build the rig, spin the wheel, pull power mid-spin, and bound the lost
+# distance by one checkpoint interval. Needs the hardware (Wednesday) and a reflashed card.
