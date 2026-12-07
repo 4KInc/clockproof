@@ -106,6 +106,11 @@ other. The registry's receive time appears in `ANCHORED` records.
   ISO/SAE 21434 or type approval.
 - The signing key is a file on the SD card, protected by QNX permissions only. A
   production unit would keep it in a secure element.
+- No QNX security policy (secpol) is in force. Pushed at run time onto the unchanged
+  image, a policy did confine the sampler to the RP1 GPIO registers, but it also kept
+  the notary from attaching `/dev/odo`, and typed processes could not open sockets
+  ([`d6-secpol.txt`](results/d6-secpol.txt)). A usable policy types every process from
+  the boot image; that is the next step.
 - Wheel ticks come from Hall sensors on a model wheel (and, for repeatable tests, a
   Raspberry Pi Pico pulse generator), not a car's ABS ring.
 - A real car would add GNSS distance as a third, independent witness.

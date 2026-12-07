@@ -1,0 +1,99 @@
+# D6 on the dedicated Pi: a QNX security policy pushed at run time. 2026-12-07 05:23-05:34 UTC (Pi clock),
+# 2026-12-06 23:23-23:34 CST (Mac). QNX 8.0.0 quick-start image, unchanged. Outputs copied verbatim from the
+# session; "..." marks lines left out. Probes (idprobe, sockprobe, scratch policies probe*.pol with extra
+# test types) were built for this session only and are not in the repo; their source is described inline.
+#
+# Result: not adopted. A runtime-pushed policy can confine the sampler (it then maps only the RP1 GPIO
+# blocks, even as root), but on this image any policy also stops the untyped notary from attaching
+# /dev/odo, a typed notary is unreachable for the untyped clients, and typed processes cannot use
+# io-sock at all. A working policy needs every process typed in the boot image (the spare card).
+# The system came back with no policy after each reboot (secpol -Q: policy id:0).
+
+## Before
+$ secpol -Q                       -> policy id:0
+$ ls /proc/boot | grep secpol     -> libsecpol.so.1 only (no secpol.bin); image build options: OPT_SECPOL='no'
+$ on -T 3 /bin/true               -> on: Unable to open policy file /proc/boot/secpol.bin: No such file or directory
+  (so the services are typed with cp-typed: posix_spawnattr_settypeid with the id from secpol -i FILE -t NAME)
+$ cp-typed 1 /bin/echo typed-ok   (no policy in force)
+cp-typed: spawn /bin/echo as type 1: errno 1 Operation not permitted
+
+## 1. Push (first policy: sampler, notary, uplink types; secpolcompile -m)
+$ secpol -i secpol.bin -v         -> SECPOL_BLOB_TYPE_MAP: OK / SECPOL_BLOB_PMR: OK / SECPOL_BLOB_PMA_RULES: OK
+$ secpolpush /data/opt/clockproof/secpol.bin   -> rc=0; secpol -Q -> policy id:5ef329ba
+fresh ssh session afterwards: ssh-ok; id -> uid=1000(qnxuser) ...; sudo -n id -> uid=0(root) gid=0(root)
+
+## 2. Services started typed (cp-run.sh, CP_SECPOL=1)
+odo-sampler: switch user: Operation not permitted
+odo-notary: switch user: Operation not permitted
+on: Unable to init user cpuplink (Operation not permitted)
+
+## 3. Which call: idprobe (as root: map a page in / outside the allowed RP1 block, then setgroups, setgid, setuid to 2103)
+== untyped root
+map 0x1f000d0000 (allowed block)   ok
+map 0x1f000c0000 (outside)         ok
+setgroups(0, NULL)                 ok
+setgroups(1, {id})                 ok
+setgid(id)                         ok
+setuid(id)                         ok
+== typed cp_sampler_t (1)
+map 0x1f000d0000 (allowed block)   ok
+map 0x1f000c0000 (outside)         errno 1 Operation not permitted
+setgroups(0, NULL)                 errno 1 Operation not permitted
+setgroups(1, {id})                 errno 1 Operation not permitted
+setgid(id)                         ok
+setuid(id)                         ok
+Scratch types: setgid:0,2103 -> all four ok; setgid (no range) -> all four ok. The policy now uses setgid:0,<own gids>.
+on -u cpuplink under the uplink type: "on: Operation not permitted (/usr/bin/id)"; with spawn_setuid:2102
+spawn_setgid:0,2102 added -> uid=2102(cpuplink) gid=2102(cpuplink) groups=2102(cpuplink).
+
+## 4. All three typed and running (policy id:348e34fd)
+45654061 1  data/opt/clockproof/odo-sampler      (uid 2103)
+45686833 2  data/opt/clockproof/odo-notary       (uid 2101)
+46903347 3  data/opt/clockproof/odo-uplink       (uid 2102)
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-notary: running as uid 2101 gid 2101 + group i2c; 91 abilities denied and locked
+odo-uplink: registry 192.168.2.1:47210 unreachable; will retry (172 records waiting)   (registry running on the Mac)
+
+## 5. The uplink and the network
+untyped qnxuser: echo | nc -w 3 192.168.2.1 47210 -> rc=0
+typed cp_uplink_t: nc: socket: Operation not permitted
+sockprobe (socket() for AF_INET stream/dgram and AF_UNIX, open /dev/socket, open /dev/socket/2):
+== untyped root          all ok
+== typed cp_uplink_t root
+socket(AF_INET, STREAM)      errno 1 Operation not permitted
+socket(AF_INET, DGRAM)       errno 1 Operation not permitted
+socket(AF_UNIX, STREAM)      errno 1 Operation not permitted
+open /dev/socket             ok
+open /dev/socket/2           errno 1 Operation not permitted
+The same with a scratch type granted, non-root: channel_connect (unrestricted), connection, getid, rlimit, signal,
+timer, session, umask, wait, xprocess_query, event, schedule, srandom, confset, high_resolution_timer,
+default_timer_tolerance. io-sock's custom abilities (strings in /system/bin/io-sock): network/admin, network/ipsec,
+network/jailroot, network/privport, network/rawsocket, network/reuseport; none is for creating a socket.
+Not found: what io-sock checks. secpolmonitor -a: "failed to attach to /dev/name/local/_tracelog: Permission denied".
+Rule for untyped channels: "allow cp_uplink_t { cp_notary_t default }:channel connect;"
+  -> secpolcompile: error: undefined type 'default'; "channel_connect:0" -> error: undefined type '0'
+
+## 6. The notary's channel and untyped clients (notary typed)
+untyped qnxuser:             head: /dev/odo/status: Operation not permitted
+untyped cpuplink (on -u):    head: /dev/odo/status: Operation not permitted
+odo-ctl status as cpuplink:  /dev/odo/status: Operation not permitted
+typed, no connect rule:      cat: /dev/odo/status: Operation not permitted
+typed cp_uplink_t (allow cp_uplink_t cp_notary_t:channel connect): {"km":0.000,"km_b":0.000,"mm":0,...  (read)
+
+## 7. Sampler only (notary and uplink untyped)
+Replacing the loaded mutable policy, and again after a reboot (policy id:0):
+secpolpush: policy has no pathmgr attach rules blob
+With one attach rule for an unused path added (policy id:70f8bb8d):
+ 2273325 1  data/opt/clockproof/odo-sampler
+ 2338864 -  data/opt/clockproof/odo-uplink
+odo-sampler: now uid 2103 gid 2103, 91 abilities denied and locked
+odo-notary: attach /dev/odo/km: Permission denied
+odo-ticks: A 0 (level 1)  B 0 (level 1)  cycles 350100 ... missed 0  sampler pid 2273325, running (0.8 ms old)
+With attach rules in force, a path no rule names cannot be attached by an untyped process either.
+
+## After: reboot, no CP_SECPOL
+$ secpol -Q  -> policy id:0
+odo-sampler 2103 / odo-notary 2101 / odo-uplink 2102 running
+odo-notary: chain 174 records, boot 5 (new boot), 0.000 km, model: fixed tolerance 0.95-1.05 (no trained model)
+odo-uplink: registry: {"status": "NOT_ENROLLED"}   (reached; the registry used for this test had a fresh database)
+{"km":0.000,"km_b":0.000,"mm":0,"mm_b":0,"boot":5,"seq":173,...   (/dev/odo/status read as qnxuser)
