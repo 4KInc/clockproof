@@ -34,6 +34,17 @@ class Trace(unittest.TestCase):
         self.assertEqual(marks, [(150, "trial 1 open")])
 
 
+class Diff(unittest.TestCase):
+    COUNTS = "ticks_a=1000 ticks_b=999 cycles=50000 missed=0 seconds=5.000 (expected cycles 50000 at 100 us)"
+
+    def test_plain(self):
+        self.assertEqual(rig.parse_diff(self.COUNTS + "\nlateness ...\n"), (1000, 999, 0, False))
+
+    def test_sampler_restart_is_flagged_not_a_crash(self):
+        out = "WARNING: the sampler restarted since the snapshot (pid 5 -> 9)\n" + self.COUNTS
+        self.assertEqual(rig.parse_diff(out), (1000, 999, 0, True))
+
+
 class M5(unittest.TestCase):
     def setUp(self):
         # A and B at 20 ticks/s until 10 s; switch opens at 10.02 s: A stops at 200 ticks, B goes on.
@@ -70,6 +81,15 @@ class M5(unittest.TestCase):
         self.assertEqual(nm["alarms"], [(9, "BLOCKER_SUSPECT")])
         self.assertFalse(nm["ok"])
 
+    def test_missing_marks(self):
+        # trial 2's open mark is lost: trial 1 runs to trial 3's open, trial 2 fails cleanly
+        marks = [(10 * S + 20_000_000, "trial 1 open"), (30 * S, "trial 3 open")]
+        recs = [rec(5, "BLOCKER_SUSPECT", 12_150_000_000, a=200, b=243, aux=1, aux2=2150)]
+        res = rig.m5_trials(recs, self.samples, marks, 3)
+        self.assertTrue(res[0]["ok"])
+        self.assertEqual((res[1]["why"], res[1]["a_period_ms"]), ("no open mark", None))
+        self.assertEqual(res[2]["why"], "no BLOCKER_SUSPECT")
+
     def test_normal_running(self):
         nm = rig.m5_normal([rec(9, "CHECKPOINT", 25 * S)], self.samples, self.marks)
         self.assertTrue(nm["ok"])
@@ -103,6 +123,11 @@ class M7(unittest.TestCase):
         self.assertIn("more than one checkpoint interval", r["why"])
         r = rig.m7_check(self.chain(extra_pl=1), {"seq": 41, "mm": 20800}, 0, 0.5, 0.2)
         self.assertIn("exactly 1 new POWERLOSS, found 2", r["why"])
+
+    def test_durable_seq_not_in_chain(self):
+        r = rig.m7_check(self.chain(pl_aux2=77), {"seq": 41, "mm": 20800}, 0, 0.5, 0.2)
+        self.assertFalse(r["ok"])
+        self.assertIn("no seq 77", r["why"])
 
     def test_km_fallback(self):
         self.assertEqual(rig.status_mm({"km": 1.234}), 1234000)

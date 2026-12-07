@@ -93,9 +93,13 @@ def m5_trials(recs, samples, marks, trials):
     last tick. Trial N's window runs from its open mark to the next trial's open mark."""
     out = []
     opens = [next((t for t, l in marks if l == "trial %d open" % i), None) for i in range(1, trials + 1)]
-    ends = opens[1:] + [next((t for t, l in marks if l == "normal start"), None) or float("inf")]
+    normal = next((t for t, l in marks if l == "normal start"), None)
+    # a trial ends at the next trial's open mark that exists (a missing mark must not end it early
+    # or leave it unbounded), else at the normal-running start, else never
+    ends = [next((t for t in opens[i + 1:] if t is not None), normal if normal is not None else float("inf"))
+            for i in range(trials)]
     for i, (t0, t1) in enumerate(zip(opens, ends), 1):
-        r = {"trial": i, "ok": False}
+        r = {"trial": i, "ok": False, "a_period_ms": None}
         out.append(r)
         if t0 is None:
             r["why"] = "no open mark"
@@ -152,7 +156,11 @@ def m7_check(recs, last_status, powerloss_before, speed_mps, poll_s):
     r["powerloss_seq"] = p["seq"]
     r["durable_seq"] = p["aux2"]
     r["reported_seq"] = last_status["seq"]
-    durable = next(x for x in recs if x["seq"] == p["aux2"])
+    durable = next((x for x in recs if x["seq"] == p["aux2"]), None)
+    if durable is None:
+        r["why"] = "POWERLOSS says seq %d was the last durable record, but the chain has no seq %d" % (
+            p["aux2"], p["aux2"])
+        return r
     r["loss_m"] = (status_mm(last_status) - durable["dist_mm"]) / 1000.0
     r["allowed_m"] = min(CKPT_M, speed_mps * CKPT_S) + speed_mps * poll_s
     r["speed_mps"] = speed_mps
@@ -246,11 +254,22 @@ class Report:
         print("\nreport and evidence: %s" % os.path.relpath(self.dir, REPO))
 
 
-def snapshot_diff(pi, before):
+def parse_diff(out):
+    """odo-ticks -d output -> (ticks_a, ticks_b, missed, restarted). A sampler restart since
+    the snapshot is printed as a WARNING line before the counts; the counts are then not
+    a difference of one run, so the caller fails the check."""
+    lines = out.splitlines()
+    restarted = any(l.startswith("WARNING: the sampler restarted") for l in lines)
+    counts = next((l for l in lines if l.startswith("ticks_a=")), None)
+    if counts is None:
+        raise RuntimeError("odo-ticks -d printed no counts:\n" + out)
+    f = dict(kv.split("=", 1) for kv in counts.split()[:5])
+    return int(f["ticks_a"]), int(f["ticks_b"]), int(f["missed"]), restarted
+
+
+def snapshot_diff(pi):
     out = pi.run("%s/odo-ticks -d /tmp/cp-rig.snap" % CP)
-    first = out.splitlines()[0]
-    f = dict(kv.split("=") for kv in first.split()[:5])
-    return int(f["ticks_a"]), int(f["ticks_b"]), int(f["missed"]), out
+    return parse_diff(out) + (out,)
 
 
 # ---- M1 ---------------------------------------------------------------------------------
@@ -265,12 +284,13 @@ def m1(pi, a):
         for ch, gpio in (("A", 5), ("B", 6)):
             pi.run("%s/odo-ticks -s /tmp/cp-rig.snap" % CP)
             ask("Wave a magnet past Hall %s (GPIO %d) about 10 times, keeping it away from the other sensor" % (ch, gpio))
-            ta, tb, missed, out = snapshot_diff(pi, None)
+            ta, tb, missed, restarted, out = snapshot_diff(pi)
             mine, other = (ta, tb) if ch == "A" else (tb, ta)
-            good = mine > 0
+            good = mine > 0 and not restarted
             ok &= good
             rep("Hall %s: %s counted %d, the other channel %d, missed samples %d -> %s" %
-                (ch, ch, mine, other, missed, "PASS" if good else "FAIL (no ticks)"))
+                (ch, ch, mine, other, missed, "PASS" if good else
+                 "FAIL (the sampler restarted during the check)" if restarted else "FAIL (no ticks)"))
             if other:
                 rep("  note: the other sensor counted too; move the sensors apart or wave closer to one")
     else:
@@ -285,11 +305,12 @@ def m1(pi, a):
             p = subprocess.run([mp, "exec", "import pulsegen as p; from pulsegen import *; p.%s" % call],
                                capture_output=True, text=True, stdin=subprocess.DEVNULL)
             time.sleep(0.5)
-            ta, tb, missed, out = snapshot_diff(pi, None)
-            good = p.returncode == 0 and ta == want_a and tb == want_b and missed == 0
+            ta, tb, missed, restarted, out = snapshot_diff(pi)
+            good = p.returncode == 0 and ta == want_a and tb == want_b and missed == 0 and not restarted
             ok &= good
             rep("%s: Pico planned A %d, B %d; Pi counted A %d, B %d, missed %d -> %s" %
-                (what, want_a, want_b, ta, tb, missed, "PASS" if good else "FAIL"))
+                (what, want_a, want_b, ta, tb, missed, "PASS" if good else
+                 "FAIL (the sampler restarted during the run)" if restarted else "FAIL"))
             rep("  pico: " + " | ".join(l for l in p.stdout.splitlines() if l.startswith(("DONE", "START", "PLAN total"))))
             if p.returncode:
                 rep("  pico error: " + p.stderr.strip().splitlines()[-1] if p.stderr.strip() else "  pico exit %d" % p.returncode)
@@ -403,8 +424,13 @@ def m7(pi, a):
             time.sleep(3)
         pi.run("sudo -n sh -c 'UPLINK_INTERVAL=10 sh %s/cp-run.sh start %s >/tmp/cp-start.log 2>&1 </dev/null &'"
                % (CP, a.registry))
-        while not pi.status():
+        t_up = time.time()
+        while not pi.status() and time.time() - t_up < 120:
             time.sleep(1)
+        if not pi.status():
+            rep("%-6d the notary gave no status within 120 s of the Pi coming back -> FAIL "
+                "(see /data/var/log/cp-notary.log)" % i)
+            continue
         data = pi.chain()
         rep.save("chain-after-pull-%d.bin" % i, data)
         try:

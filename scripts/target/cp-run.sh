@@ -3,7 +3,9 @@
 #   sudo sh ~qnxuser/cp/cp-run.sh start <registry_host> [vin]
 #   sudo sh ~qnxuser/cp/cp-run.sh stop
 #   sudo sh ~qnxuser/cp/cp-run.sh status
-# Environment: UPLINK_INTERVAL (s, default 30); NOTARY_ARGS (extra odo-notary options, e.g. "-I none": no IMU)
+# Environment: UPLINK_INTERVAL (s, default 30); NOTARY_ARGS (extra odo-notary options, e.g. "-I none": no IMU).
+#   sudo drops the caller's environment, so pass them through it:
+#   sudo env NOTARY_ARGS="-I none" UPLINK_INTERVAL=10 sh ~qnxuser/cp/cp-run.sh start <registry_host>
 # Logs: /data/var/log/cp-{sampler,notary,uplink}.log
 set -u
 CP=/data/home/qnxuser/cp
