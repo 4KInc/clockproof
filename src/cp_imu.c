@@ -62,6 +62,17 @@ void cp_imu_feat_restart(cp_imu_feat_t *f)
     memset(f->g_sum, 0, sizeof f->g_sum);
     memset(f->g_sq, 0, sizeof f->g_sq);
     f->n = 0;
+    f->primed = 0;
+}
+
+/* Settled state of a biquad that has seen input x for ever. Starting from zero
+ * state, the first sample is a 1 g step (gravity) and the band-pass rings through
+ * the whole first window, which looks like hard vibration on a car at rest. */
+static void prime(const double c[5], double z[2], double x)
+{
+    double y = x * (c[0] + c[1] + c[2]) / (1.0 + c[3] + c[4]);   /* DC gain: 0 for a band-pass */
+    z[1] = c[2] * x - c[4] * y;
+    z[0] = c[1] * x - c[3] * y + z[1];
 }
 
 static double lg(double x) { return log10(x + 1e-12); }
@@ -70,6 +81,11 @@ int cp_imu_feat_push(cp_imu_feat_t *f, const cp_imu_raw_t *r, double out[CP_IMU_
 {
     double ax = r->ax / CP_IMU_ACC_LSB_G, ay = r->ay / CP_IMU_ACC_LSB_G, az = r->az / CP_IMU_ACC_LSB_G;
     const double a[3] = { ax, ay, az };
+    if (!f->primed) {
+        for (int j = 0; j < 3; j++)
+            for (int k = 0; k < 2; k++) prime(f->bq[k], f->z[k][j], a[j]);
+        f->primed = 1;
+    }
     for (int j = 0; j < 3; j++) {
         f->acc[j][f->n] = a[j];
         for (int k = 0; k < 2; k++) {   /* direct form II transposed */

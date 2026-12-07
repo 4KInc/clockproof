@@ -60,6 +60,7 @@ typedef struct {
     double band[2];
     double g_sum[3], g_sq[3];
     unsigned n;
+    int primed;             /* filter state set from the first sample after init/restart */
 } cp_imu_feat_t;
 
 void cp_imu_feat_init(cp_imu_feat_t *f);

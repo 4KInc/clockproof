@@ -46,8 +46,19 @@ int main(void)
     /* still: nothing but rounding of a constant: magnitude RMS 0 -> log10(1e-12) */
     CHECK(still[0] < -11 && still[1] < -11 && still[4] == 0);
 
+    /* the first window after init or restart is already settled: a sensor at rest
+     * (gravity only) must not look like vibration because the filters start from 0 */
+    double first[CP_IMU_NFEAT];
     cp_imu_feat_init(&f);
-    window(&f, 10, 0.05, 2, low, &t);   /* first window settles the filters */
+    window(&f, 10, 0, 0, first, &t);
+    CHECK(first[2] < -9 && first[3] < -9);
+    cp_imu_raw_t tilt = { 4096, -2048, 7000, 0, 0, 0 };   /* gravity on all axes, after a restart */
+    cp_imu_feat_restart(&f);
+    for (unsigned i = 0; i < CP_IMU_WIN; i++) cp_imu_feat_push(&f, &tilt, first);
+    CHECK(first[2] < -9 && first[3] < -9);
+
+    cp_imu_feat_init(&f);
+    window(&f, 10, 0.05, 2, low, &t);   /* the tone's own onset still rings: use the second window */
     window(&f, 10, 0.05, 2, low, &t);
     cp_imu_feat_init(&f);
     window(&f, 35, 0.05, 2, high, &t);
