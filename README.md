@@ -146,6 +146,11 @@ acknowledged record survives a power pull at that setting is what M7 measures.
 
 ## Build and run
 
+Verify a chain yourself, no hardware (Python 3 with PyNaCl): a small signed example
+chain is in [`examples/`](examples/). `tools/cp-verify.py examples/chain.bin
+examples/chain.pub` checks every link and signature and prints the timeline; add
+`--tamper-demo` to see a flipped byte caught. See [`examples/README.md`](examples/README.md).
+
 Host tests (macOS or Linux, Python 3 with PyNaCl in `.venv`):
 
 ```sh
