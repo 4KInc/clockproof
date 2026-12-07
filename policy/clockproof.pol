@@ -1,44 +1,38 @@
-# Clockproof security policy (D6). Compiled on the host by scripts/secpol.sh.
+# Clockproof security policy (D6): an experiment, NOT used by the stack.
+# Compiled by `make build/secpol.bin` (secpolcompile, mutable).
 #
-# The Pi image is left untouched: the policy is pushed at run time from /data by
-# cp-run.sh (CP_SECPOL=1) and the three services are started with their type by
-# cp-typed. A reboot without CP_SECPOL=1 brings the system back with no policy.
+# Measured on the Pi (results/d6-secpol.txt), pushed at run time with the image
+# unchanged (cp-run.sh CP_SECPOL=1; a reboot clears it):
+#   - typed as cp_sampler_t, the sampler (still root) can map the RP1 GPIO blocks and
+#     nothing outside them (errno 1), and switch only to uid/gid 2103;
+#   - but any policy in force also stops the untyped notary attaching /dev/odo
+#     ("Permission denied"); typing the notary instead cuts the untyped clients off
+#     /dev/odo (errno 1), and typed processes cannot use io-sock at all (socket():
+#     errno 1), so the uplink cannot be typed either. A rule cannot name untyped
+#     processes ("undefined type 'default'").
+# A usable policy needs every process on the system typed from the boot image
+# (secpolgenerate on an image built with secpol), which needs the spare card.
+# This file is the sampler-only policy as last pushed.
 #
-# What it adds to the code's own privilege drop (each service already switches to
-# its own user and denies and locks every ability once set up): the limits hold
-# from the first instruction, while the service is still root.
-#   - the sampler can map only the three RP1 GPIO register blocks it reads;
-#   - only the notary can attach under /dev/odo;
-#   - each service can switch only to its own uid and gids.
+# setgid includes 0, the gid the sampler starts with: without it QNX refused the
+# setgroups() call of the user switch with errno 1, while setgid() and setuid() to
+# 2103 were allowed. It grants no new group.
 #
-# uids/gids from scripts/target/cp-setup.sh: cpnotary 2101, cpuplink 2102,
-# cpsampler 2103; group i2c 525 (the IMU). RP1 blocks from include/rp1_gpio.h and
-# src/rp1_gpio.c: IO_BANK0 4 KiB, SYS_RIO0 16 KiB (four aliases), PADS_BANK0 4 KiB.
+# uid/gid cpsampler 2103 from scripts/target/cp-setup.sh. RP1 blocks from
+# include/rp1_gpio.h and src/rp1_gpio.c: IO_BANK0 4 KiB, SYS_RIO0 16 KiB (four
+# aliases), PADS_BANK0 4 KiB.
 
 type cp_sampler_t;
-type cp_notary_t;
-type cp_uplink_t;
 
 allow cp_sampler_t self:ability {
     mem_phys:0x1f000d0000-0x1f000d0fff,0x1f000e0000-0x1f000e3fff,0x1f000f0000-0x1f000f0fff
     priority
     mem_lock
     setuid:2103
-    setgid:2103
+    setgid:0,2103
 };
 
-allow cp_notary_t self:ability {
-    priority
-    mem_lock
-    pathspace
-    public_channel
-    setuid:2101
-    setgid:2101,525
-};
-allow_attach cp_notary_t /dev/odo/*;
-
-allow cp_uplink_t self:ability {
-    setuid:2102
-    setgid:2102
-};
-allow cp_uplink_t cp_notary_t:channel connect;
+# secpolpush refuses a policy with no attach rules at all ("policy has no pathmgr
+# attach rules blob", on a clean boot too), and the sampler attaches no path. This
+# rule is only there to make the policy loadable: nothing attaches this path.
+allow_attach cp_sampler_t /dev/cp-sampler-unused;

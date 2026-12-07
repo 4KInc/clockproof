@@ -4,9 +4,9 @@
 #   sudo sh ~qnxuser/cp/cp-run.sh stop
 #   sudo sh ~qnxuser/cp/cp-run.sh status
 # Environment: UPLINK_INTERVAL (s, default 30); NOTARY_ARGS (extra odo-notary options, e.g. "-I none": no IMU).
-#   CP_SECPOL=1: D6. Push the Clockproof security policy (cp/secpol.bin, mutable) and start the
-#   three services with their types through cp-typed. The boot image is not changed: a reboot
-#   comes back with no policy. Without CP_SECPOL=1 nothing here touches security policy.
+#   CP_SECPOL=1: D6 experiment only, do not use: pushes policy/clockproof.pol and starts the sampler
+#   typed, but with the policy in force the notary cannot attach /dev/odo (results/d6-secpol.txt).
+#   A reboot clears the policy. Without CP_SECPOL=1 nothing here touches security policy.
 #   sudo drops the caller's environment, so pass them through it:
 #   sudo env NOTARY_ARGS="-I none" UPLINK_INTERVAL=10 sh ~qnxuser/cp/cp-run.sh start <registry_host>
 # Logs: /data/var/log/cp-{sampler,notary,uplink}.log
@@ -18,8 +18,8 @@ UPLINK_INTERVAL=${UPLINK_INTERVAL:-30}
 
 running() { pidin -F "%N" | grep -q "$1"; }
 
-# D6: with CP_SECPOL=1, push the policy and prefix each service with cp-typed <its type id>.
-TS= TN= TU=
+# D6: with CP_SECPOL=1, push the policy and prefix the sampler with cp-typed <its type id>.
+TS=
 secpol_on() {
     cp "$CP/secpol.bin" "$BIN/secpol.bin.new" && cp "$CP/cp-typed" "$BIN/cp-typed.new" &&
         chmod 644 "$BIN/secpol.bin.new" && chmod 755 "$BIN/cp-typed.new" &&
@@ -27,8 +27,6 @@ secpol_on() {
     secpolpush "$BIN/secpol.bin" || { echo "cp-run: secpolpush failed (exit $?)" >&2; return 1; }
     echo "cp-run: policy pushed; $(secpol -Q)"
     TS="$BIN/cp-typed $(secpol -i "$BIN/secpol.bin" -t cp_sampler_t)"
-    TN="$BIN/cp-typed $(secpol -i "$BIN/secpol.bin" -t cp_notary_t)"
-    TU="$BIN/cp-typed $(secpol -i "$BIN/secpol.bin" -t cp_uplink_t)"
 }
 
 case "${1:-}" in
@@ -44,9 +42,9 @@ start)
     running odo-sampler || nohup $TS "$BIN/odo-sampler" </dev/null >>"$LOG/cp-sampler.log" 2>&1 &
     sleep 1
     [ -s /data/cp/key ] && key= || key=-K
-    running odo-notary || nohup $TN "$BIN/odo-notary" -V "$vin" $key ${NOTARY_ARGS:-} </dev/null >>"$LOG/cp-notary.log" 2>&1 &
+    running odo-notary || nohup "$BIN/odo-notary" -V "$vin" $key ${NOTARY_ARGS:-} </dev/null >>"$LOG/cp-notary.log" 2>&1 &
     sleep 2
-    running odo-uplink || nohup $TU on -u cpuplink "$BIN/odo-uplink" -H "$reg" -i "$UPLINK_INTERVAL" </dev/null >>"$LOG/cp-uplink.log" 2>&1 &
+    running odo-uplink || nohup on -u cpuplink "$BIN/odo-uplink" -H "$reg" -i "$UPLINK_INTERVAL" </dev/null >>"$LOG/cp-uplink.log" 2>&1 &
     sleep 1
     "$0" status
     ;;
