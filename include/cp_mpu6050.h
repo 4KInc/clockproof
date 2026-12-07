@@ -21,8 +21,14 @@ struct cp_mpu {
     uint8_t buf[CP_MPU_FIFO_BYTES];
 };
 
+/* cp_mpu_setup_dev() results besides the i2c_result codes */
+#define CP_MPU_WHO_VALUE 0x68   /* WHO_AM_I of an MPU-6050 */
+#define CP_MPU_NOT_MPU   10     /* a device answered, WHO_AM_I is not 0x68: nothing written */
+#define CP_MPU_READBACK  11     /* configured, but a rate or range register read back wrong */
+
 void cp_mpu_init(struct cp_mpu *m, const char *path, unsigned addr);
-/* Probe and configure; 0 on success, else the i2c_result (I2C_NACK: nothing answers). */
+/* Probe and configure; 0 on success, else an i2c_result (I2C_NACK: nothing answers),
+ * CP_MPU_NOT_MPU or CP_MPU_READBACK. */
 int cp_mpu_setup_dev(struct cp_mpu *m);
 /* Drain the FIFO: calls fn once per sample. Returns frames delivered, -1 on a
  * transfer error (m->up cleared: call cp_mpu_setup_dev again), -2 on an overflow

@@ -315,10 +315,22 @@ static void *imu_thread(void *arg)
     (void)arg;
     cp_imu_feat_init(&imu_feat);
     cp_mpu_init(&imu, imu_dev, CP_MPU_ADDR);
+    int last = 0;
     for (;;) {
         if (!imu.up) {
             atomic_store(&imu_up, 0);
-            if (cp_mpu_setup_dev(&imu) != 0) { sleep(5); continue; }
+            int e = cp_mpu_setup_dev(&imu);
+            if (e != 0) {
+                if (e != last && e == CP_MPU_NOT_MPU)   /* say so once, not every 5 s */
+                    fprintf(stderr, "odo-notary: device at 0x%02x on %s says WHO_AM_I 0x%02x: not an MPU-6050, "
+                                    "not configured\n", CP_MPU_ADDR, imu_dev, imu.who);
+                else if (e != last && e == CP_MPU_READBACK)
+                    fprintf(stderr, "odo-notary: IMU on %s: a rate or range register read back wrong\n", imu_dev);
+                last = e;
+                sleep(5);
+                continue;
+            }
+            last = 0;
             fprintf(stderr, "odo-notary: IMU found (WHO_AM_I 0x%02x) on %s\n", imu.who, imu_dev);
             cp_imu_feat_restart(&imu_feat);
             atomic_store(&imu_up, 1);

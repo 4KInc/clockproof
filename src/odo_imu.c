@@ -91,8 +91,14 @@ int main(int argc, char **argv)
     cp_mpu_init(&M, dev, addr);
     int e = cp_mpu_setup_dev(&M);
     if (e) {
-        fprintf(stderr, "odo-imu: no MPU-6050 at 0x%02x on %s (i2c result %d: %s)\n", addr, dev, e,
-                e == I2C_NACK ? "nothing answered" : e == I2C_TIMEOUT ? "driver did not answer" : "no bus driver");
+        if (e == CP_MPU_NOT_MPU)
+            fprintf(stderr, "odo-imu: the device at 0x%02x on %s says WHO_AM_I 0x%02x, not 0x%02x: not an MPU-6050, "
+                            "nothing written\n", addr, dev, M.who, CP_MPU_WHO_VALUE);
+        else if (e == CP_MPU_READBACK)
+            fprintf(stderr, "odo-imu: MPU-6050 at 0x%02x on %s: a rate or range register read back wrong\n", addr, dev);
+        else
+            fprintf(stderr, "odo-imu: no MPU-6050 at 0x%02x on %s (i2c result %d: %s)\n", addr, dev, e,
+                    e == I2C_NACK ? "nothing answered" : e == I2C_TIMEOUT ? "driver did not answer" : "no bus driver");
         return 1;
     }
     printf("# odo-imu: WHO_AM_I 0x%02x at 0x%02x on %s; %d Hz, +-4 g (%.0f LSB/g), +-500 deg/s (%.1f LSB/deg/s)\n",
