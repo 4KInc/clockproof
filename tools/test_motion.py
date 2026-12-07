@@ -87,7 +87,8 @@ class Pipeline(unittest.TestCase):
         import io
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = tm.main(["--moving", *self.moving, "--still", *self.still, "--out", out, "--label", "synthetic"])
+            rc = tm.main(["--moving", *self.moving, "--still", *self.still, "--out", out,
+                          "--label", 'synthetic, 12" wheel \\ \u00e9'])   # must still compile
         text = buf.getvalue()
         self.assertEqual(rc, 0, text)
         self.assertLessEqual(int(text.split("differ by at most ")[1].split()[0]), 1, text)
@@ -96,9 +97,27 @@ class Pipeline(unittest.TestCase):
         with open(out) as f:
             h = f.read()
         self.assertIn("CP_MOTION_MODEL_INIT", h)
-        self.assertIn("(synthetic)", h)
+        self.assertIn('(synthetic, 12\\" wheel \\\\ \\303\\251)', h)
         self.assertFalse(os.path.exists(os.path.join(REPO, "include", "cp_motion_model_gen.h")),
                          "a model must never be written to include/ by the tests")
+
+    def test_rejected_header_leaves_the_old_one(self):
+        out = os.path.join(self.td.name, "keep.h")
+        with open(out, "w") as f:
+            f.write("previous model\n")
+        real = tm.c_check
+        tm.c_check = lambda path, recs, m: (5, 10)   # C and Python disagree by 5 LSB
+        try:
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc = tm.main(["--moving", *self.moving, "--still", *self.still, "--out", out])
+        finally:
+            tm.c_check = real
+        self.assertEqual(rc, 1)
+        with open(out) as f:
+            self.assertEqual(f.read(), "previous model\n")
+        self.assertFalse(os.path.exists(out + ".tmp"))
 
     def test_needs_two_recordings_per_class(self):
         with self.assertRaises(SystemExit):
