@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rig tests M1, M5 and M7, run from the Mac. Each one is a single command that prompts
+"""Rig tests M1, M5, M7 and M9, run from the Mac. Each one is a single command that prompts
 for what a person has to do (wave a magnet, flip the switch, pull the power), collects
 the evidence from the Pi and writes a report with a PASS/FAIL per exit test.
 
@@ -11,6 +11,10 @@ the evidence from the Pi and writes a report with a PASS/FAIL per exit test.
     cp-rig.py m7 [--trials 10] [--registry IP]
                                    power pulls mid-spin: chain verifies, POWERLOSS each time,
                                    distance lost per pull
+    cp-rig.py m9 [--runs 10] [--k 0.9,0.8,0.6] [--speeds 1250,600,200]
+                                   Pico drives A = k x B at each (k, speed): SCALED_FEED within
+                                   3 s of onset, distance not counted within one tick, then
+                                   normal A=B running with no false alarm
 
 Evidence (in results/rig/<test>-<time>/): the chain exported from the car, the
 `odo-ticks -t` trace (sampler publish time and counters every 10 ms), the marks
@@ -47,6 +51,7 @@ SSH_OPTS = ["-o", "MACs=hmac-sha2-256", "-o", "ConnectTimeout=5", "-o", "ServerA
 CP = "/data/home/qnxuser/cp"
 TRACE = "/tmp/cp-rig-trace.txt"
 LATENCY_LIMIT_S = 2.5          # M5 exit test
+SCALED_LIMIT_S = 3.0           # M9 exit test: SCALED_FEED within this of the scale onset
 CKPT_M, CKPT_S = 100.0, 10.0   # notary defaults (cp_notary_cfg_default): a checkpoint every 100 m or 10 s
 ALARMS = ("BLOCKER_SUSPECT", "SENSOR_MISMATCH", "SCALED_FEED")
 
@@ -171,6 +176,85 @@ def m7_check(recs, last_status, powerloss_before, speed_mps, poll_s):
     else:
         r["ok"] = True
     return r
+
+
+def parse_pico_plan(stdout):
+    """The scaled segment of a Pico `ratio(scaled(...))` run, from its PLAN output.
+
+    PLAN lines are 'PLAN <seg> <secs> <hz_b> <k> <n_b> <n_a> <b0> <a0> ...'. The scaled
+    segment is the one with k < 1. Returns {b0, n_b, n_a, k, hz_b} or None.
+    b0 is B's cumulative count at the segment's start (within this run), so the onset is
+    the trace sample where B has advanced b0 ticks past the run's start.
+    """
+    for line in stdout.splitlines():
+        p = line.split()
+        if len(p) >= 9 and p[0] == "PLAN" and p[1].isdigit():
+            k = float(p[4])
+            if k < 1.0:
+                return {"hz_b": float(p[2]), "k": k, "n_b": int(p[5]), "n_a": int(p[6]), "b0": int(p[7])}
+    return None
+
+
+def first_at_b(samples, b_count, after=0):
+    """First trace sample (at or after `after`) whose B count has reached b_count."""
+    for s in samples:
+        if s[0] >= after and s[2] >= b_count:
+            return s
+    return None
+
+
+def m9_episodes(recs, samples, marks, um_per_tick):
+    """Per scaled-feed episode: time SCALED_FEED from the scale onset (Pi clock) and compare
+    the distance not counted to the Pico's own (n_b - n_a) count.
+
+    Each episode is bracketed by two marks (placed by m9()):
+      'ep <id> start b0=<> nb=<> na=<>'   at the moment the Pico run is launched
+      'ep <id> end'                       when the run returns
+    The onset is derived from the trace, not the mark: the first sample after the start
+    where B has advanced b0 ticks (the scaled segment's start). Latency is SCALED_FEED's
+    record time minus that onset. 'not counted' = SCALED_FEED_CLEAR's signed mm; the Pico's
+    own figure is (n_b - n_a) ticks, and the two must agree within one tick.
+    """
+    tick_mm = um_per_tick / 1000.0
+    starts = [(t, l) for t, l in marks if l.startswith("ep ") and " start " in (" " + l + " ")]
+    out = []
+    for n, (t0, label) in enumerate(starts):
+        p = label.split()
+        eid = p[1]
+        kv = dict(x.split("=", 1) for x in p if "=" in x)
+        b0, nb, na = int(kv["b0"]), int(kv["nb"]), int(kv["na"])
+        t1 = next((t for t, l in marks if l == "ep %s end" % eid), None)
+        if t1 is None:
+            t1 = starts[n + 1][0] if n + 1 < len(starts) else float("inf")
+        r = {"id": eid, "ok": False, "expected_mm": (nb - na) * tick_mm}
+        out.append(r)
+        base = first_at_b(samples, 1, after=t0) or next((s for s in samples if s[0] >= t0), None)
+        onset = first_at_b(samples, (base[2] if base else 0) + b0, after=t0) if base else None
+        if onset is None or onset[0] >= t1:
+            r["why"] = "scale onset not in the trace"
+            continue
+        r["onset_ns"] = onset[0]
+        sf = [x for x in recs if x["name"] == "SCALED_FEED" and onset[0] <= x["mono_ns"] < t1]
+        if not sf:
+            r["why"] = "no SCALED_FEED"
+            continue
+        x = sf[0]
+        r["seq"] = x["seq"]
+        r["latency_s"] = (x["mono_ns"] - onset[0]) / 1e9
+        r["ratio"] = x["aux"] / 1e6
+        clear = [c for c in recs if c["name"] == "SCALED_FEED_CLEAR" and x["mono_ns"] <= c["mono_ns"] < t1]
+        if not clear:
+            r["why"] = "episode did not close (no SCALED_FEED_CLEAR)"
+            continue
+        r["not_counted_mm"] = clear[0]["aux2"]
+        r["err_mm"] = r["not_counted_mm"] - r["expected_mm"]
+        within = abs(r["err_mm"]) <= tick_mm + 1e-6
+        r["ok"] = r["latency_s"] <= SCALED_LIMIT_S and within
+        if r["latency_s"] > SCALED_LIMIT_S:
+            r["why"] = "later than %.1f s" % SCALED_LIMIT_S
+        elif not within:
+            r["why"] = "not-counted off by %.1f mm (> one tick %.1f mm)" % (r["err_mm"], tick_mm)
+    return out
 
 
 # ---- the Pi -----------------------------------------------------------------------------
@@ -452,6 +536,111 @@ def m7(pi, a):
     return 0 if oks == a.trials else 1
 
 
+# ---- M9 ---------------------------------------------------------------------------------
+
+def um_per_tick_of(recs):
+    """Calibration from GENESIS (aux2 = um per tick); the format default if absent."""
+    g = next((x for x in recs if x["name"] == "GENESIS"), None)
+    return g["aux2"] if g and g.get("aux2") else 5000
+
+
+def m9(pi, a):
+    rep = Report("m9")
+    if not pi.status():
+        sys.exit("no /dev/odo/status: start the stack first (cp-run.sh start)")
+    recs0, _, _ = cpchain.verify_export(pi.chain())
+    upt = um_per_tick_of(recs0)
+    ks = [float(x) for x in a.k.split(",")]
+    speeds = [int(x) for x in a.speeds.split(",")]
+    mp = os.environ.get("MPREMOTE", os.path.join(REPO, ".venv", "bin", "mpremote"))
+    print("M9: the wheel is driven by the Pico (A on GP15, B on GP14 -> GPIO 5/6); no one needs to touch it.")
+    subprocess.run([mp, "cp", os.path.join(REPO, "pico", "pulsegen.py"), ":pulsegen.py"], check=True,
+                   capture_output=True, stdin=subprocess.DEVNULL)
+    pi.trace_start()
+
+    def pico(call):
+        return subprocess.run([mp, "exec", "import pulsegen as p; from pulsegen import *; p.%s" % call],
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    settings = [(k, hz) for k in ks for hz in speeds]
+    total = len(settings) * a.runs
+    done = 0
+    for k, hz in settings:
+        for run in range(1, a.runs + 1):
+            done += 1
+            eid = "k%g_hz%d_%d" % (k, hz, run)
+            nb = round(a.during * hz)
+            na = round(k * nb)
+            b0 = round(a.before * hz)   # B's count when the scaled segment starts (healthy `before`)
+            print("\r  episode %d/%d: k=%g hz=%d #%d  " % (done, total, k, hz, run), end="", flush=True)
+            pi.mark("ep %s start b0=%d nb=%d na=%d" % (eid, b0, nb, na))
+            p = pico("ratio(scaled(%g, hz=%d, before=%g, during=%g, after=%g))"
+                     % (k, hz, a.before, a.during, a.after))
+            pi.mark("ep %s end" % eid)
+            if p.returncode:
+                rep("episode %s: PICO ERROR: %s" % (eid, (p.stderr.strip().splitlines() or ["exit %d" % p.returncode])[-1]))
+                continue
+            seg = parse_pico_plan(p.stdout)
+            if seg and (seg["n_b"] != nb or seg["n_a"] != na):
+                rep("note %s: Pico planned n_b=%d n_a=%d; the driver expected %d/%d" % (eid, seg["n_b"], seg["n_a"], nb, na))
+    print()
+
+    ask("Normal running: Pico drives A = B for %d minutes; no false alarm expected. Ready?" % a.normal_min)
+    pi.mark("normal start")
+    hz = speeds[len(speeds) // 2]
+    pico("go(%d, hz=%d, both=True)" % (a.normal_min * 60 * hz, hz))
+    pi.mark("normal end")
+
+    trace = pi.trace_stop()
+    data = pi.chain()
+    rep.save("trace.txt", trace)
+    rep.save("chain.bin", data)
+    recs, warns, _ = cpchain.verify_export(data)
+    samples, marks = parse_trace(trace.splitlines())
+
+    rep("M9 scaled feed on the rig, %s; chain %d records, verifies; %d um/tick; ratio model: %s"
+        % (time.strftime("%Y-%m-%d %H:%M:%S"), len(recs), upt, next((w for w in warns if "model" in w), "fixed tolerance")))
+    rep("Detection = SCALED_FEED time - the trace sample where B passes the scaled segment's start (Pi clock).")
+    rep("%-16s %-7s %-7s %-12s %-9s %-12s %-12s %s"
+        % ("setting", "runs", "det 10/10", "latency s", "ratio", "not counted", "Pico mm", "result"))
+    res = m9_episodes(recs, samples, marks, upt)
+    by = {}
+    for r in res:
+        key = r["id"].rsplit("_", 1)[0]   # k<..>_hz<..>
+        by.setdefault(key, []).append(r)
+    all_ok = bool(res)
+    for key, rs in by.items():
+        detected = [r for r in rs if "latency_s" in r]
+        passed = sum(r["ok"] for r in rs)
+        lat = [r["latency_s"] for r in detected]
+        errs = [r["err_mm"] for r in rs if "err_mm" in r]
+        ok = passed == len(rs)
+        all_ok &= ok
+        rep("%-16s %-7d %-7s %-12s %-9s %-12s %-12s %s" % (
+            key.replace("_", " "), len(rs), "%d/%d" % (len(detected), len(rs)),
+            "%.3f-%.3f" % (min(lat), max(lat)) if lat else "-",
+            "%.3f" % (sum(r["ratio"] for r in detected) / len(detected)) if detected else "-",
+            "+-%.1f mm" % max(abs(e) for e in errs) if errs else "-",
+            "<= 1 tick" if errs and max(abs(e) for e in errs) <= upt / 1000.0 + 1e-6 else ("off" if errs else "-"),
+            "PASS" if ok else "FAIL (%s)" % "; ".join(sorted({r.get("why", "") for r in rs if not r["ok"]}))))
+
+    nm = m5_normal(recs, samples, marks)
+    if not nm:
+        rep("Normal running: no start/end marks in the trace -> FAIL")
+        all_ok = False
+    else:
+        rep("Normal running (A = B): %.0f s, A %d ticks, B %d ticks; alarms: %s -> %s" % (
+            nm["secs"], nm["ticks_a"], nm["ticks_b"], nm["alarms"] or "none",
+            "PASS" if nm["ok"] else "FAIL" + (" (wheel not turning)" if not nm["ticks_b"] else "")))
+        all_ok &= nm["ok"]
+    rep("M9: %d/%d episodes caught within %.1f s with the right distance; %s"
+        % (sum(r["ok"] for r in res), len(res), SCALED_LIMIT_S, "PASSED" if all_ok else "FAILED"))
+    for w in warns:
+        rep("note: " + w)
+    rep.close()
+    return 0 if all_ok else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--host", default=os.environ.get("CP_HOST", "qnxuser@qnxpi.local"))
@@ -467,9 +656,17 @@ def main(argv=None):
     p7.add_argument("--trials", type=int, default=10)
     p7.add_argument("--registry", default="192.168.2.1")
     p7.add_argument("--poll", type=float, default=0.2)
+    p9 = sub.add_parser("m9")
+    p9.add_argument("--runs", type=int, default=10, help="runs per (k, speed) setting")
+    p9.add_argument("--k", default="0.9,0.8,0.6", help="scale factors A/B to test")
+    p9.add_argument("--speeds", default="1250,600,200", help="B pulse rates (Hz) to test")
+    p9.add_argument("--before", type=float, default=2.0, help="seconds of healthy A=B before scaling")
+    p9.add_argument("--during", type=float, default=6.0, help="seconds of scaled A=k*B")
+    p9.add_argument("--after", type=float, default=3.0, help="seconds of healthy A=B after scaling")
+    p9.add_argument("--normal-min", type=int, default=10, help="minutes of A=B with no false alarm")
     a = ap.parse_args(argv)
     pi = Pi(a.host)
-    return {"m1": m1, "m5": m5, "m7": m7}[a.test](pi, a)
+    return {"m1": m1, "m5": m5, "m7": m7, "m9": m9}[a.test](pi, a)
 
 
 if __name__ == "__main__":

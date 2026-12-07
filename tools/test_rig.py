@@ -134,5 +134,84 @@ class M7(unittest.TestCase):
         self.assertEqual(rig.status_mm({"km": 1.234, "mm": 1234567}), 1234567)
 
 
+PLAN_OUT = "\n".join([
+    "PLAN seg secs hz_b k n_b n_a b0 a0 hz_b_real hz_a_real",
+    "PLAN 0 2.000 1000 1 2000 2000 0 0 1000.0 1000.0",
+    "PLAN 1 6.000 1000 0.8 6000 4800 2000 2000 1000.0 800.0",
+    "PLAN 2 3.000 1000 1 3000 3000 8000 6800 1000.0 1000.0",
+    "PLAN total n_b=11000 n_a=9800 secs=11.000",
+    "START clk=12500000 segments=3",
+    "DONE A n=9800 | DONE B n=11000",
+])
+
+
+def btrace(t1, hz_b=1000, step=10_000_000):
+    """Trace samples every 10 ms with B ticking at hz_b (A irrelevant to the onset)."""
+    out, t = [], 0
+    while t <= t1:
+        out.append((t, 0, int(t * hz_b // S), 0))
+        t += step
+    return out
+
+
+class M9(unittest.TestCase):
+    UPT = 5000   # 5 mm per tick
+
+    def setUp(self):
+        # before 2 s (b0=2000), during 6 s at k=0.8 (nb=6000, na=4800 -> 1200 ticks = 6000 mm not counted)
+        self.samples = btrace(12 * S)
+        self.marks = [(0, "ep k0.8_hz1000_1 start b0=2000 nb=6000 na=4800"),
+                      (11 * S, "ep k0.8_hz1000_1 end")]
+
+    def episode(self, recs):
+        return rig.m9_episodes(recs, self.samples, self.marks, self.UPT)[0]
+
+    def test_parse_pico_plan(self):
+        seg = rig.parse_pico_plan(PLAN_OUT)
+        self.assertEqual((seg["k"], seg["n_b"], seg["n_a"], seg["b0"]), (0.8, 6000, 4800, 2000))
+        self.assertIsNone(rig.parse_pico_plan("PLAN 0 2 1000 1 2000 2000 0 0 x x\nDONE"))  # only healthy segs
+
+    def test_pass(self):
+        # onset is where B passes base_b + 2000 ~ 2.01 s; SCALED_FEED ~1 s later, closes with 6000 mm
+        recs = [rec(5, "SCALED_FEED", 3_010_000_000, aux=800000, aux2=6000),
+                rec(6, "SCALED_FEED_CLEAR", 7_010_000_000, aux=800000, aux2=6000)]
+        r = self.episode(recs)
+        self.assertTrue(r["ok"], r)
+        self.assertAlmostEqual(r["latency_s"], 1.0, places=2)
+        self.assertEqual(r["not_counted_mm"], 6000)
+        self.assertEqual(r["expected_mm"], 6000)
+        self.assertEqual(r["err_mm"], 0)
+
+    def test_no_scaled_feed(self):
+        self.assertEqual(self.episode([])["why"], "no SCALED_FEED")
+
+    def test_too_late(self):
+        recs = [rec(5, "SCALED_FEED", 5_600_000_000, aux=800000),   # ~3.6 s after onset
+                rec(6, "SCALED_FEED_CLEAR", 7_010_000_000, aux2=6000)]
+        r = self.episode(recs)
+        self.assertFalse(r["ok"])
+        self.assertIn("later than", r["why"])
+
+    def test_wrong_distance(self):
+        recs = [rec(5, "SCALED_FEED", 3_010_000_000, aux=800000),
+                rec(6, "SCALED_FEED_CLEAR", 7_010_000_000, aux2=6500)]   # 500 mm off, > one tick (5 mm)
+        r = self.episode(recs)
+        self.assertFalse(r["ok"])
+        self.assertIn("off by", r["why"])
+
+    def test_within_one_tick_ok(self):
+        recs = [rec(5, "SCALED_FEED", 3_010_000_000, aux=800000),
+                rec(6, "SCALED_FEED_CLEAR", 7_010_000_000, aux2=6004)]   # 4 mm off, within one tick
+        self.assertTrue(self.episode(recs)["ok"])
+
+    def test_no_clear(self):
+        recs = [rec(5, "SCALED_FEED", 3_010_000_000, aux=800000)]
+        self.assertEqual(self.episode(recs)["why"], "episode did not close (no SCALED_FEED_CLEAR)")
+
+    def test_record_outside_window_ignored(self):
+        recs = [rec(9, "SCALED_FEED", 20 * S, aux=800000)]   # after the end mark
+        self.assertEqual(self.episode(recs)["why"], "no SCALED_FEED")
+
+
 if __name__ == "__main__":
     unittest.main()
