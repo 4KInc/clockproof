@@ -9,7 +9,7 @@
 set -eu
 host=${1:-qnxuser@qnxpi.local}
 repo=$(cd "$(dirname "$0")/.." && pwd)
-files=$(find "$repo"/build/aarch64le -maxdepth 1 -type f; ls "$repo"/scripts/target/*.sh "$repo"/scripts/target/*.xml "$repo"/scripts/target/*.py 2>/dev/null || true)
+files=$(find "$repo"/build/aarch64le -maxdepth 1 -type f; ls "$repo"/build/secpol.bin 2>/dev/null; ls "$repo"/scripts/target/*.sh "$repo"/scripts/target/*.xml "$repo"/scripts/target/*.py 2>/dev/null || true)
 [ -n "$files" ] || { echo "nothing to deploy: run scripts/build.sh first" >&2; exit 1; }
 ssh -o MACs=hmac-sha2-256 "$host" 'mkdir -p cp/.incoming && rm -f cp/.incoming/*'
 # shellcheck disable=SC2086

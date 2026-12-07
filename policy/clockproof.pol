@@ -1,0 +1,44 @@
+# Clockproof security policy (D6). Compiled on the host by scripts/secpol.sh.
+#
+# The Pi image is left untouched: the policy is pushed at run time from /data by
+# cp-run.sh (CP_SECPOL=1) and the three services are started with their type by
+# cp-typed. A reboot without CP_SECPOL=1 brings the system back with no policy.
+#
+# What it adds to the code's own privilege drop (each service already switches to
+# its own user and denies and locks every ability once set up): the limits hold
+# from the first instruction, while the service is still root.
+#   - the sampler can map only the three RP1 GPIO register blocks it reads;
+#   - only the notary can attach under /dev/odo;
+#   - each service can switch only to its own uid and gids.
+#
+# uids/gids from scripts/target/cp-setup.sh: cpnotary 2101, cpuplink 2102,
+# cpsampler 2103; group i2c 525 (the IMU). RP1 blocks from include/rp1_gpio.h and
+# src/rp1_gpio.c: IO_BANK0 4 KiB, SYS_RIO0 16 KiB (four aliases), PADS_BANK0 4 KiB.
+
+type cp_sampler_t;
+type cp_notary_t;
+type cp_uplink_t;
+
+allow cp_sampler_t self:ability {
+    mem_phys:0x1f000d0000-0x1f000d0fff,0x1f000e0000-0x1f000e3fff,0x1f000f0000-0x1f000f0fff
+    priority
+    mem_lock
+    setuid:2103
+    setgid:2103
+};
+
+allow cp_notary_t self:ability {
+    priority
+    mem_lock
+    pathspace
+    public_channel
+    setuid:2101
+    setgid:2101,525
+};
+allow_attach cp_notary_t /dev/odo/*;
+
+allow cp_uplink_t self:ability {
+    setuid:2102
+    setgid:2102
+};
+allow cp_uplink_t cp_notary_t:channel connect;

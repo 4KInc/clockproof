@@ -15,7 +15,8 @@ QCFLAGS  = -O2 -g -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter \
            -Iinclude -Ithird_party/monocypher
 QOUT     = build/aarch64le
 QTARGETS = $(QOUT)/hello $(QOUT)/odo-sampler $(QOUT)/odo-ticks $(QOUT)/odo-load \
-           $(QOUT)/odo-notary $(QOUT)/odo-uplink $(QOUT)/odo-ctl $(QOUT)/odo-imu
+           $(QOUT)/odo-notary $(QOUT)/odo-uplink $(QOUT)/odo-ctl $(QOUT)/odo-imu \
+           $(QOUT)/cp-typed build/secpol.bin
 
 .DEFAULT_GOAL := host-test
 .PHONY: host-test qnx demo clean
@@ -56,6 +57,16 @@ $(QOUT)/odo-ctl: src/odo_ctl.c include/odo_dcmd.h
 $(QOUT)/odo-uplink: src/odo_uplink.c src/cp_record.c $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_uplink.c src/cp_record.c $(MONO) -lsocket
+
+$(QOUT)/cp-typed: src/cp_typed.c
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -o $@ src/cp_typed.c
+
+# D6: the security policy, compiled by the SDP's host tool. -m (mutable): while the
+# policy is being tuned, a new version can be pushed without a reboot.
+build/secpol.bin: policy/clockproof.pol
+	@mkdir -p $(@D)
+	secpolcompile -m -o $@ policy/clockproof.pol
 
 # ---- host ----
 
