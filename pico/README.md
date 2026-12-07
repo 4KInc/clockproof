@@ -55,7 +55,8 @@ its FIFO (pulse count, half-period, pulse or stay low), so segments run back to 
 segment is split into two parts with adjacent half-periods so its length matches the plan;
 both state machines are enabled in the same clock cycle. In a cycle-accurate simulation of
 the program (`tools/test_pulsegen.py`) every count is exact and every segment ends within
-1 cycle (80 ns at 12.5 MHz) of plan on both channels.
+1 cycle (80 ns at 12.5 MHz) of plan on both channels. (At the fastest half-period,
+D = 0, a segment can end 2 cycles off: nothing is left to shorten.)
 
 Not yet run on a Pico. The MicroPython details to confirm on the board: the `irq(rel(0))`
 instruction with a hard `sm.irq` handler, `mov(pins, osr)` with `out_base`, and enabling

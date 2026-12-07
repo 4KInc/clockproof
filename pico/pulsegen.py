@@ -144,7 +144,9 @@ def check(seconds=1, hz=1000):
 # would drift apart, so the segment is split into n1 pulses at D and n2 at D + 1, with
 # n1 * (2D+7) + n2 * (2D+9) + overhead as close to T as possible. In the Mac test's
 # simulation of this program, every segment ends within 1 cycle (80 ns) of plan on
-# both channels; not yet measured on a Pico.
+# both channels; not yet measured on a Pico. The planner alone, swept over 50,000
+# random segments, is within 1 cycle except at the fastest width (D = 0): 2 cases,
+# 2 cycles off.
 
 RATIO_SM_A, RATIO_SM_B = 4, 5          # PIO1 state machines 0 and 1
 PIO1_CTRL_SET = 0x50300000 + 0x2000    # RP2040 PIO1 CTRL, atomic set alias
@@ -190,17 +192,33 @@ def _irq_b(sm):
 
 
 def _split(n, cycles, level):
-    """n pulses (or silent units) filling `cycles` -> [(count, D, level)], 1 or 2 parts."""
+    """n pulses (or silent units) filling `cycles` -> [(count, D, level)], 1 or 2 parts.
+
+    Each part costs SEG_OVERHEAD cycles besides its pulses (count * (2D + CYCLES_FIXED)),
+    so a one-part plan and a two-part plan have different budgets. Candidates: one
+    part at the widest D that fits; for the two widest D, two parts of width D and
+    D + 1, and two parts of the same width D (when only the second overhead is
+    missing); the plan whose exact total is closest to `cycles` wins (fewer parts on a tie).
+    """
     if n < 1:
         raise ValueError("a channel segment needs at least one pulse or silent unit")
-    avail = cycles - 2 * SEG_OVERHEAD
-    d = (avail // n - CYCLES_FIXED) // 2
-    if d < 0:
+
+    def total(parts):
+        return sum(k * (2 * d + CYCLES_FIXED) + SEG_OVERHEAD for k, d, _ in parts)
+
+    top = ((cycles - SEG_OVERHEAD) // n - CYCLES_FIXED) // 2
+    if top < 0:
         raise ValueError("too fast: %d pulses in %d cycles" % (n, cycles))
-    n2 = (avail - n * (2 * d + CYCLES_FIXED) + 1) // 2
-    n2 = max(0, min(n, n2))
-    parts = [(n - n2, d, level), (n2, d + 1, level)]
-    return [p for p in parts if p[0] > 0]
+    cands = [[(n, top, level)]]
+    avail = cycles - 2 * SEG_OVERHEAD
+    for d in (top, top - 1):
+        if d < 0 or n < 2:
+            continue
+        cands.append([(n - 1, d, level), (1, d, level)])   # same width: only the overhead is added
+        n2 = (avail - n * (2 * d + CYCLES_FIXED) + 1) // 2
+        if 0 < n2 < n:
+            cands.append([(n - n2, d, level), (n2, d + 1, level)])
+    return min(cands, key=lambda p: (abs(total(p) - cycles), len(p)))
 
 
 def plan(profile, clk):

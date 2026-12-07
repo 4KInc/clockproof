@@ -108,6 +108,20 @@ class Plan(unittest.TestCase):
             with self.assertRaises(ValueError, msg=str(bad)):
                 pg.plan(bad, CLK)
 
+    def test_split_fills_the_segment(self):
+        def total(parts):
+            return sum(k * (2 * d + pg.CYCLES_FIXED) + pg.SEG_OVERHEAD for k, d, _ in parts)
+        # one part would be exactly one overhead short: split in two of the same width
+        p = pg._split(387, 125013, 1)
+        self.assertEqual(total(p), 125013)
+        self.assertEqual(sum(k for k, _, _ in p), 387)
+        for n in range(1, 400, 7):
+            for cycles in range(n * 9 + 2 * pg.SEG_OVERHEAD, n * 9 + 2 * pg.SEG_OVERHEAD + 6 * n + 40, 3):
+                p = pg._split(n, cycles, 0)
+                self.assertEqual(sum(k for k, _, _ in p), n)
+                if p[0][1] >= 1:   # at the fastest width (D = 0) nothing is left to shorten
+                    self.assertLessEqual(abs(total(p) - cycles), 1, (n, cycles, p))
+
     def test_plan_lines(self):
         lines = pg.plan_lines(pg.plan(pg.scaled(0.6, hz=1250, before=1, during=2, after=1), CLK))
         self.assertEqual(lines[0], "PLAN seg secs hz_b k n_b n_a b0 a0 hz_b_real hz_a_real")
