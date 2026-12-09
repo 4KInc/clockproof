@@ -1,0 +1,30 @@
+=== 2026-12-09T01:59:28Z m2-run1 expected=1000000
+ticks_a=1000000 ticks_b=1000000 cycles=8324800 missed=0 seconds=832.480 (expected cycles 8324800 at 100 us)
+lateness vs due time: p99<3 p99.9<5 max <59 us (1 us buckets; samples 8324780)
+gap between samples : p99<102 p99.9<104 max <158 us (1 us buckets; samples 8324780)
+sampler since start: late_max 58555 ns, gap_max 157092 ns
+PASS: expected 1000000 on A and B, got A 1000000, B 1000000, missed 0
+odo-load: 3 threads, mask 0x7, FIFO 9, 8 MiB x2 each, 830 s
+core 0: 209 copy passes (3.3 GiB moved)
+core 1: 60695 copy passes (948.4 GiB moved)
+core 2: 60746 copy passes (949.2 GiB moved)
+=== 2026-12-09T02:13:21Z m2-run2 expected=1000000
+ticks_a=1000000 ticks_b=1000000 cycles=8324200 missed=0 seconds=832.420 (expected cycles 8324200 at 100 us)
+lateness vs due time: p99<3 p99.9<5 max <64 us (1 us buckets; samples 8324201)
+gap between samples : p99<102 p99.9<104 max <163 us (1 us buckets; samples 8324201)
+sampler since start: late_max 63537 ns, gap_max 162334 ns
+PASS: expected 1000000 on A and B, got A 1000000, B 1000000, missed 0
+odo-load: 3 threads, mask 0x7, FIFO 9, 8 MiB x2 each, 830 s
+core 0: 214 copy passes (3.3 GiB moved)
+core 1: 61856 copy passes (966.5 GiB moved)
+core 2: 61665 copy passes (963.5 GiB moved)
+=== 2026-12-09T02:27:13Z m2-run3 expected=1000000
+ticks_a=1000000 ticks_b=1000000 cycles=8313050 missed=0 seconds=831.305 (expected cycles 8313050 at 100 us)
+lateness vs due time: p99<3 p99.9<5 max <68 us (1 us buckets; samples 8313036)
+gap between samples : p99<102 p99.9<104 max <167 us (1 us buckets; samples 8313036)
+sampler since start: late_max 67407 ns, gap_max 166055 ns
+PASS: expected 1000000 on A and B, got A 1000000, B 1000000, missed 0
+odo-load: 3 threads, mask 0x7, FIFO 9, 8 MiB x2 each, 830 s
+core 0: 206 copy passes (3.2 GiB moved)
+core 1: 61196 copy passes (956.2 GiB moved)
+core 2: 61246 copy passes (957.0 GiB moved)
