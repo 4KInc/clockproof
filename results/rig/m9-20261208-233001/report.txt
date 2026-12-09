@@ -1,0 +1,15 @@
+M9 scaled feed on the rig, 2026-12-08 23:58:08; chain 3077 records, verifies; 50000 um/tick; ratio model: fixed tolerance
+Detection = SCALED_FEED time - the trace sample where B passes the scaled segment's start (Pi clock).
+setting          runs    det 10/10 latency s    ratio     not counted  Pico mm      result
+k0.9 hz1250      10      10/10   0.158-0.248  0.928     +-0.0 mm     <= 1 tick    PASS
+k0.9 hz600       10      10/10   0.303-0.483  0.931     +-0.0 mm     <= 1 tick    PASS
+k0.9 hz200       10      10/10   0.768-1.258  0.935     +-0.0 mm     <= 1 tick    PASS
+k0.8 hz1250      10      10/10   0.138-0.198  0.882     +-0.0 mm     <= 1 tick    PASS
+k0.8 hz600       10      10/10   0.303-0.358  0.887     +-0.0 mm     <= 1 tick    PASS
+k0.8 hz200       10      10/10   0.668-1.073  0.880     +-0.0 mm     <= 1 tick    PASS
+k0.6 hz1250      10      10/10   0.113-0.178  0.805     +-0.0 mm     <= 1 tick    PASS
+k0.6 hz600       10      10/10   0.223-0.408  0.760     +-0.0 mm     <= 1 tick    PASS
+k0.6 hz200       10      10/10   0.648-1.063  0.774     +-0.0 mm     <= 1 tick    PASS
+Normal running (A = B): 601 s, A 359996 ticks, B 359996 ticks; alarms: none -> PASS
+M9: 90/90 episodes caught within 3.0 s with the right distance; PASSED
+note: no trusted key given: checked against the key GENESIS names (self-consistent only)

@@ -80,6 +80,8 @@ static void reset_timers(cp_notary_t *n)
     n->b_since_a = 0;
     memset(n->b_ring, 0, sizeof n->b_ring);
     n->imu_still_since = n->imu_low_since = NEVER;
+    n->win_prev_a_um = n->um_a;
+    n->win_prev_b_um = n->um_b;
     reset_window(n);
 }
 
@@ -200,6 +202,8 @@ static int rule_ratio(cp_notary_t *n, uint64_t da, uint64_t db)
         /* A stopped: the blocker rule's case, not scaling. Start the window again. */
         n->win_a = n->win_b = 0;
         n->win_t0 = n->now;
+        n->win_prev_a_um = n->um_a; /* don't reach across an A-stop */
+        n->win_prev_b_um = n->um_b;
         return CP_OK;
     }
     n->win_a += da;
@@ -214,10 +218,18 @@ static int rule_ratio(cp_notary_t *n, uint64_t da, uint64_t db)
     n->last_ratio_ppm = r;
     uint64_t u = n->chain_um_per_tick;
 
+    uint64_t ws_a = n->um_a - n->win_a * u; /* this window's start totals */
+    uint64_t ws_b = n->um_b - n->win_b * u;
+
     if (r < band->lo_ppm) {
         if (n->run_low++ == 0) {
-            n->run_a0_um = n->um_a - n->win_a * u;
-            n->run_b0_um = n->um_b - n->win_b * u;
+            /* Start not-counted accounting one window before the first low window.
+             * The onset usually falls mid-window, and that straddle window may blend
+             * at/above the 0.95 threshold (so it is not itself "low") -- its scaled
+             * shortfall would otherwise be excluded. Healthy ticks in the included
+             * window have da==db (zero to b-a), so this never over-counts. */
+            n->run_a0_um = n->win_prev_a_um;
+            n->run_b0_um = n->win_prev_b_um;
         }
         n->run_high = n->run_ok = 0;
     } else if (r > band->hi_ppm) {
@@ -227,6 +239,8 @@ static int rule_ratio(cp_notary_t *n, uint64_t da, uint64_t db)
         n->run_ok++;
         n->run_low = n->run_high = 0;
     }
+    n->win_prev_a_um = ws_a; /* remember this window's start for the next window */
+    n->win_prev_b_um = ws_b;
     n->win_a = n->win_b = 0;
     n->win_t0 = n->now;
 

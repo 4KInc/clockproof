@@ -309,11 +309,50 @@ static void scaled(uint32_t p, uint32_t q)
     sim_done(&s);
 }
 
+/* The onset of scaling rarely lands on a window boundary on the rig: it falls
+ * mid-window, and that straddle window blends healthy and scaled ticks. When the
+ * blend stays at/above the 0.95 threshold (k near the band edge, e.g. 9/10) the
+ * straddle window is not classed low, so its scaled ticks were excluded from the
+ * not-counted baseline -- under-reporting the stolen distance by up to ~one window.
+ * Regression for the M9 rig finding: not-counted must stay within one tick of truth
+ * no matter where in the window the scaling begins. Deterministic (jitter off) so
+ * the onset offset is set only by the warm-up length. */
+static void scaled_onset_offsets(uint32_t p, uint32_t q)
+{
+    long worst = 0;
+    int worst_warm = 0;
+    for (int warm = 300; warm < 313; warm++) {   /* onset offsets 0,8,...,96 within a 100-tick window */
+        sim_t s;
+        sim_init(&s, "TEST-VIN-1");
+        s.jitter = 0;
+        for (int i = 0; i < warm; i++) sim_step(&s);
+        uint64_t from = s.c.n;
+        uint64_t a0 = s.truth_a_um, b0 = s.truth_b_um;
+        s.p = p; s.q = q;
+        run(&s, 60);
+        uint64_t truth_un = (s.truth_b_um - b0) - (s.truth_a_um - a0);
+        s.p = s.q = 1;
+        run(&s, 30);
+        cp_record_t r, c;
+        CHECK(find(&s, CP_SCALED_FEED, from, &r) >= 0);
+        CHECK(find(&s, CP_SCALED_FEED_CLEAR, from, &c) >= 0);
+        long err = llabs((long long)c.aux2 - (long long)(truth_un / 1000));
+        if (err > worst) { worst = err; worst_warm = warm; }
+        sim_done(&s);
+    }
+    printf("scaled %u/%u onset offsets: worst not-counted error %ld mm (warm=%d), tick=%u mm\n",
+           p, q, worst, worst_warm, UM / 1000);
+    CHECK(worst <= (long)(UM / 1000));   /* within one tick */
+}
+
 static void test_scaled(void)
 {
     scaled(9, 10);
     scaled(8, 10);
     scaled(6, 10);
+    scaled_onset_offsets(9, 10);
+    scaled_onset_offsets(8, 10);
+    scaled_onset_offsets(6, 10);
 }
 
 static void test_a_ahead(void)

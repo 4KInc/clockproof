@@ -89,6 +89,7 @@ typedef struct {
     uint64_t win_a, win_b, win_t0;
     uint32_t run_low, run_high, run_ok;
     uint64_t run_a0_um, run_b0_um;  /* totals at the start of the current low run */
+    uint64_t win_prev_a_um, win_prev_b_um; /* totals at the start of the previous window */
     int      scaled;
     uint64_t sc_a0_um, sc_b0_um;    /* totals at the start of the scaled episode */
     int      mismatch;
