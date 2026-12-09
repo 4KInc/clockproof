@@ -1,0 +1,6 @@
+M1 pico, 2026-12-08 19:42:43
+1,000 pulses on both channels: Pico planned A 1000, B 1000; Pi counted A 1000, B 1000, missed 0 -> PASS
+  pico: START n=1000 hz=1000 +B | DONE A n=1000 hz=1000 secs=1.004 | DONE B n=1000 hz=1000 secs=1.006
+ratio mode, A = 0.8 x B for 2 s (first run of ratio() on the board): Pico planned A 3600, B 4000; Pi counted A 3600, B 4000, missed 0 -> PASS
+  pico: PLAN total n_b=4000 n_a=3600 secs=4.000 | START clk=12500000 segments=3 | DONE A n=3600 B n=4000 secs=4.004
+M1 pico: PASSED
