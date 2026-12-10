@@ -61,19 +61,20 @@ yet measured says so.
 | The registry anchors the live chain | uploads anchored at seq 4, 10 and 22; the car signed `ANCHORED` for each; the Pi's chain verifies on the Mac | [`a2-anchor-pi.txt`](results/a2-anchor-pi.txt) |
 | A restored older copy is caught | anchor at seq 104; restored copy reported seq 83: `ROLLBACK`; it wrote on to seq 105: `FORK`. Both certificates say so | [`a5-rollback.txt`](results/a5-rollback.txt), [`rollback`](results/a5-certificate-rollback.html), [`fork`](results/a5-certificate-fork.html) |
 | Detection rules (simulated wheel, host) | blocker: suspect 2.1 s after A stopped, 80,400 mm not counted vs 80,450 mm truth. Scaled feed 9/10, 8/10, 6/10: detected 2.2 s after onset, metres not counted equal to truth | [`host-tests.txt`](results/host-tests.txt) |
-| 1,000,000 pulses under full CPU load (M2) | **not measured yet** (needs the Pico) | |
+| 1,000,000 pulses under full CPU load (M2) | 3 runs on the Pico at 1.25 kHz with full load on cores 0-2: each A = B = Pico N = 1,000,000, `missed 0`; worst-case late-wake 67 µs, gap 166 µs, p99 lateness < 3 µs | [`m2.log`](results/m2.log) |
 | The sampler keeps time under full load | 60 s per run, full load on cores 0-2, no samples lost. Busy-polling (the default): worst lateness < 25 µs, worst gap between samples < 123 µs. The high-resolution timer it replaced: < 316 µs late, gaps < 399 µs, which in simulation loses ticks at the M2 rate. Later, with the notary's IMU thread added (no sensor wired), five 30 s runs at 1 MiB per core: worst 8 to 47 µs, p99.9 < 6 µs, 0 lost; whether the thread causes the rare outliers is not settled | [`d1-sampler-timing.txt`](results/d1-sampler-timing.txt), [`m6-imu-prep.txt`](results/m6-imu-prep.txt) |
 | Core 3 belongs to the sampler | Kernel trace (`tracelogger`), 10 s with the full stack running and full load on cores 0-2: the sampler held core 3 for 99.999 % of the time; 4 displacements, 55.4 µs in total, the longest 37.9 µs, all from the trace starting and stopping and one clock interrupt; 1 interrupt delivered to core 3 | [`d5-trace.txt`](results/d5-trace.txt) |
-| Blocker switch on the real wheel (M5) | **not measured yet** | |
-| Both feeds cut, IMU rule (M6) | **not measured yet.** Ready for the sensor: driver, recorder, training and the notary's IMU thread are built; the training pipeline runs end to end on synthetic recordings (held-out 0.983, C and Python verdicts identical), which shows the plumbing, not the classifier | [`m6-imu-prep.txt`](results/m6-imu-prep.txt) |
-| Power pull mid-spin (M7) | **not measured yet**; filesystem settings logged | [`d4-mounts.txt`](results/d4-mounts.txt) |
-| Scaled feed on the real rig (M9) | **not measured yet** | |
+| Blocker switch on the real wheel (M5) | TT-motor wheel, two KY-003 Hall sensors on GPIO 5/6, an SPST toggle in A's line: switch off → `BLOCKER_SUSPECT` in 10/10 trials, latency 2.15-2.30 s; no false alarm in a 10-minute normal leg (A = B = 2,494 ticks) | [`m5`](results/rig/m5-20261209-195257/report.txt) |
+| Both feeds cut, IMU rule (M6) | MPU-6050 wired (I2C1, 0x68); model trained on 12 rig recordings (6 motor, 2 still, 2 tapped, 2 carried): **held-out accuracy 0.957** at P≥0.9, 1 of 174 still windows called moving. Live P(moving) 0.024 at rest, 0.97-0.998 with the motor running. The 10/10 both-feeds-cut detection and the motor-off no-false-alarm leg are still to run | [`m6-imu-prep.txt`](results/m6-imu-prep.txt) |
+| Power pull mid-spin (M7) | 10 hard USB-C power pulls mid-spin: each time the chain verifies, exactly one `POWERLOSS` whose durable seq equals the last reported record, metres lost 0.25-1.95 m, all under one checkpoint interval. **10/10** | [`m7`](results/rig/m7-20261209-232958/report.txt) |
+| Scaled feed on the real rig (M9) | Pico drives A at k × B for k = 0.9/0.8/0.6 at three speeds: `SCALED_FEED` within 3 s in 10/10 per setting (latency 0.11-1.26 s), metres not counted within one tick (±0 mm); no false alarm in a 10-minute A = B leg | [`m9`](results/rig/m9-20261208-233001/report.txt) |
 | Explanation grounded in the facts (Part F) | 6 runs on Pi and demo chains in 6 languages: 4 model texts passed the checker, 2 were rejected (a true number cited to the wrong record; numbers spelled out) and replaced by the template; 3.8-5.7 s each on an M1 Max | [`f-explain.txt`](results/f-explain.txt) |
 | Full card-image restore (M10) | **not measured yet**; the directory-restore version above is | |
 
-The Pi-side runs so far had no sensors connected, so their records read 0.000 km;
-the rollback was caught by record number. Milestones and exit tests:
-[`docs/MILESTONES.md`](docs/MILESTONES.md).
+The security and anchoring runs above had no sensors connected, so their records
+read 0.000 km and the rollback was caught by record number; the rig milestones
+(M5, M7, M9 and the M6 IMU) use the real TT-motor wheel with the Hall sensors and
+the MPU-6050. Milestones and exit tests: [`docs/MILESTONES.md`](docs/MILESTONES.md).
 
 ## Threat model
 
