@@ -8,7 +8,9 @@ still to be formally adopted. Under it, manufacturers of connected vehicles woul
 transmit mileage readings to national registers "at regular intervals", and a buyer
 would be able to request a car's mileage history. A register only stores what the
 car tells it. If the odometer was rolled back, blocked or scaled before it reported,
-the register holds a clean-looking lie.
+the register holds a clean-looking lie. A [2018 European Parliament study](https://www.europarl.europa.eu/RegData/etudes/STUD/2018/615637/EPRS_STU(2018)615637_EN.pdf)
+put the cost of odometer fraud in the EU's cross-border used-car trade at around
+**€8.77 billion** in its most-probable scenario.
 
 Clockproof is a tamper-evident odometer on QNX 8.0, demonstrated on a Raspberry Pi 5.
 It counts wheel ticks from two independent sensors on a hard real-time schedule,
