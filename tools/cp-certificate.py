@@ -22,6 +22,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,11 +42,17 @@ def km(mm):
 
 # ---------------------------------------------------------------- facts
 
-def facts(data, db=None, pubkey=None, stale_s=120, now=None):
-    """Everything the certificate (and the Part F explainer) may say, as plain data."""
+def facts(data, db=None, pubkey=None, stale_s=120, now=None, registry_pub=None, receipts=b"",
+          statement=None, max_age=86400, future_tol=300):
+    """Everything the certificate (and the Part F explainer) may say, as plain data.
+
+    registry_pub/receipts/statement: the portable registry bundle (receipts sidecar and head statement,
+    checked against the pinned registry key). Independent of db, which reads a live registry database.
+    Raises cc.ReceiptError for a malformed bundle."""
     f = {"verdict": None, "reason": None, "checks": [], "not_checked": [], "events": [],
          "device_id": None, "vin": None, "key_fingerprint": None, "key": None,
-         "enrolled_fingerprint": None, "key_matches_enrolled": None, "registry": None}
+         "enrolled_fingerprint": None, "key_matches_enrolled": None, "registry": None,
+         "receipts": None}
     check = lambda ok, text: f["checks"].append({"ok": ok, "text": text})  # noqa: E731
 
     try:
@@ -108,6 +115,9 @@ def facts(data, db=None, pubkey=None, stale_s=120, now=None):
     if recs[0]["version"] < 2:
         f["not_checked"].append("Device identity: this is a format v1 chain, which has none.")
 
+    # 1b. The registry bundle: anchor receipts and the head statement (verdicts come from cpchain).
+    f["bundle_verdict"] = _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now, check)
+
     # 2. The registry: is this the latest history it has seen?
     if db is None:
         f["verdict"] = "VERIFIED"
@@ -162,7 +172,43 @@ def facts(data, db=None, pubkey=None, stale_s=120, now=None):
     return _summary(f, recs, stale_s, now, db)
 
 
+def _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now, check):
+    res = cc.verify_anchors(recs, receipts or b"", statement if registry_pub else None, registry_pub,
+                            max_age, int(time.time() if now is None else now), future_tol)
+    st = res.get("statement")
+    f["receipts"] = {
+        "pinned_fingerprint": cc.fingerprint(registry_pub) if registry_pub else None,
+        "anchors": [{"seq": a["seq"], "anchored_seq": a["anchored_seq"], "verdict": a["verdict"],
+                     "detail": a.get("detail")} for a in res["anchors"]],
+        "overall": res["overall"], "statement": st, "stale": res["stale"],
+        "incidents": res["incidents"] if st and st.get("issued_time") is not None else None}
+    if not registry_pub:
+        f["not_checked"].append("The registry's receipts were not checked: no registry key was pinned.")
+        return None
+    if not st:
+        f["not_checked"].append("No registry head statement was given, so a rollback or fork cannot be ruled "
+                                "out from the registry's signed state.")
+    own = [a for a in res["anchors"] if a["seq"] is not None]
+    ok_overall = ("VERIFIED", "no anchors", "anchor, no receipt (unsigned)")
+    if own:
+        check(res["overall"] in ok_overall, "Anchor receipts verified against the pinned registry key "
+              f"({cc.fingerprint(registry_pub)}): {res['overall']}")
+    if st:
+        check(st["verdict"] == "OK", f"Registry head statement: {st['verdict']}")
+    if st and st["verdict"] != "OK":
+        return st["verdict"]
+    if res["overall"] not in ok_overall:
+        return res["overall"].upper()
+    return None
+
+
 def _summary(f, recs, stale_s, now, db):
+    bv = f.get("bundle_verdict")
+    if bv and f["verdict"] == "VERIFIED":
+        f["verdict"] = bv
+        f["reason"] = ("The chain verifies on its own, but the registry bundle does not give a clean pass: "
+                       + (f"the head statement is {bv}." if f["receipts"]["statement"]
+                          and f["receipts"]["statement"]["verdict"] == bv else f"anchor receipts: {bv}."))
     f["not_checked"] += [
         "That the sensors are fitted to the real wheel and the calibration matches the tyre: "
         "the chain proves what was counted, not what the wheel did.",
@@ -201,7 +247,8 @@ def _summary(f, recs, stale_s, now, db):
 
 VERDICT_STYLE = {  # status role, icon
     "VERIFIED": ("good", "&#10004;"), "TAMPERED": ("critical", "&#10006;"),
-    "ROLLBACK": ("critical", "&#9888;"), "FORK": ("critical", "&#9888;"), "UNKNOWN KEY": ("critical", "&#9888;"),
+    "ROLLBACK": ("critical", "&#9888;"), "STALE STATEMENT": ("critical", "&#9888;"),
+    "CLOCK SKEW": ("critical", "&#9888;"), "FORK": ("critical", "&#9888;"), "UNKNOWN KEY": ("critical", "&#9888;"),
 }
 
 CSS = """
@@ -329,6 +376,34 @@ def render_html(f, explanation=None):
                      + ". The registry's own records decide this, not the car's ANCHORED entries.</p>")
     else:
         regi_html = "<p>No registry was consulted.</p>"
+    rc = f.get("receipts")
+    if rc:
+        rows = []
+        for a in rc["anchors"]:
+            ok = a["verdict"] == "VERIFIED"
+            word = "receipt verified" if ok else a["verdict"]
+            where = f"record {a['seq']}" if a["seq"] is not None else "sidecar"
+            tgt = f" (head record {a['anchored_seq']})" if a["anchored_seq"] is not None else ""
+            rows.append(f"<li class=\"{'ok' if ok else 'no' if 'harmless' in word or 'not verified' in word else 'bad'}\">"
+                        f"Anchor {_esc(where)}{_esc(tgt)}: {_esc(word)}</li>")
+        regi_html += "<h3>Anchor receipts</h3>" + (
+            '<ul class="checks">' + "".join(rows) + "</ul>" if rows else "<p>The chain has no anchors.</p>")
+        if rc["pinned_fingerprint"]:
+            regi_html += f'<p class="mono">Pinned registry key {_esc(rc["pinned_fingerprint"])}</p>'
+        st = rc["statement"]
+        if st:
+            line = f'<p>Head statement: <b>{_esc(st["verdict"])}</b>'
+            if st.get("issued_time") is not None:
+                at = dt.datetime.fromtimestamp(st["issued_time"], dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                line += f" (registry state as of {at})"
+            regi_html += line + "</p>"
+        inc = rc["incidents"]
+        if inc:
+            latest = (dt.datetime.fromtimestamp(inc["latest_incident_time"], dt.timezone.utc)
+                      .strftime("%Y-%m-%d %H:%M UTC") if inc["latest_incident_time"] else "never")
+            regi_html += (f'<p>Device incident history: <b>{inc["rollback_count"]} rollback(s)</b>, '
+                          f'<b>{inc["fork_count"]} fork(s)</b>, latest incident {latest}. Shown even when this '
+                          'copy of the history is consistent.</p>')
     expl = ""
     if explanation:
         if explanation.get("source") == "model":
@@ -366,12 +441,41 @@ signature and link check with an independent implementation.</footer>
 """
 
 
+def _load_pubkey(path):
+    raw = open(path, "rb").read()
+    if len(raw) == 32:
+        return raw
+    try:
+        key = bytes.fromhex(raw.decode("ascii", "replace").strip())
+    except ValueError:
+        key = b""
+    if len(key) != 32:
+        raise SystemExit(f"{path}: expected 32 raw bytes or 64 hex characters")
+    return key
+
+
+def _duration(text):
+    """'24h', '5m', '90s' -> seconds (same rule as cp-verify.py)."""
+    units = {"h": 3600, "m": 60, "s": 1}
+    try:
+        if text[-1] in units:
+            return int(text[:-1]) * units[text[-1]]
+    except (ValueError, IndexError):
+        pass
+    raise SystemExit(f"bad duration {text!r}: use a number with h, m or s (e.g. 24h, 5m)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("chain")
     ap.add_argument("--db", help="registry database (tools/cp-registry.py)")
     ap.add_argument("--pubkey", help="trusted public key file (32 bytes or hex)")
     ap.add_argument("--stale", type=int, default=120)
+    ap.add_argument("--registry-pub", metavar="PATH", help="pinned registry public key: check receipts and statement")
+    ap.add_argument("--receipts", metavar="PATH", help="receipts sidecar (default: <chain>.receipts)")
+    ap.add_argument("--statement", metavar="PATH", help="registry head statement")
+    ap.add_argument("--max-age", default="24h", help="oldest acceptable head statement (default 24h)")
+    ap.add_argument("--future-tolerance", default="5m", help="clock skew allowed on a statement (default 5m)")
     ap.add_argument("-o", "--out", help="HTML file to write (default: stdout)")
     ap.add_argument("--json", action="store_true", help="print the extracted facts instead of HTML")
     a = ap.parse_args()
@@ -382,7 +486,24 @@ def main():
         raw = open(a.pubkey, "rb").read()
         pk = raw if len(raw) == 32 else bytes.fromhex(raw.decode().strip())
     db = reg.open_db(a.db) if a.db else None
-    f = facts(data, db, pk, a.stale)
+    kw = {}
+    if a.registry_pub:
+        try:
+            kw = dict(registry_pub=_load_pubkey(a.registry_pub), max_age=_duration(a.max_age),
+                      future_tol=_duration(a.future_tolerance))
+            rpath = a.receipts or a.chain + ".receipts"
+            if os.path.exists(rpath) or a.receipts:
+                kw["receipts"] = open(rpath, "rb").read()
+            if a.statement:
+                kw["statement"] = open(a.statement, "rb").read()
+        except OSError as e:
+            print(e, file=sys.stderr)
+            return 2
+    try:
+        f = facts(data, db, pk, a.stale, **kw)
+    except cc.ReceiptError as e:
+        print(f"registry bundle: {e}", file=sys.stderr)
+        return 2
     if a.json:
         out = json.dumps(f, indent=1)
     else:

@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpchain as cc  # noqa: E402
 from test_registry import drive  # noqa: E402
-from test_verify import build  # noqa: E402
+from test_verify import build, good, AnchorVerdictTests as AV, NOW, REG_PK  # noqa: E402
+import test_verify as tv  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("cpcert", os.path.join(HERE, "cp-certificate.py"))
 cert = importlib.util.module_from_spec(spec)
@@ -147,6 +148,65 @@ class CertificateTests(unittest.TestCase):
         f = cert.facts(build(drive(5))[:-7], None)
         self.assertEqual(f["verdict"], "TAMPERED")
         self.page(f)
+
+
+class BundleTests(unittest.TestCase):
+    """The portable registry bundle: receipts sidecar + head statement, pinned registry key."""
+
+    def setUp(self):
+        self.av = AV()
+        self.e = self.av.entry()
+        self.data = build(good() + [AV.anchor(self.e)])
+        self.recs, _, _ = cc.verify_export(self.data, tv.PK)
+        self.kw = dict(registry_pub=REG_PK, receipts=self.e, now=NOW)
+
+    def stmt(self, **kw):
+        return self.av.stmt(seq=4, **kw)
+
+    def test_receipt_verified_and_fingerprint(self):
+        f = cert.facts(self.data, **self.kw, statement=self.stmt())
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertEqual(f["receipts"]["anchors"][0]["verdict"], "VERIFIED")
+        h = cert.render_html(f)
+        self.assertIn("receipt verified", h)
+        self.assertIn(cc.fingerprint(REG_PK), h)
+        self.assertIn("registry state as of", h)
+
+    def test_stale_statement_is_not_a_clean_pass(self):
+        f = cert.facts(self.data, **self.kw, statement=self.stmt(issued=NOW - 90000))
+        self.assertEqual(f["receipts"]["statement"]["verdict"], "STALE STATEMENT")
+        self.assertEqual(f["verdict"], "STALE STATEMENT")
+        self.assertIn("STALE STATEMENT", cert.render_html(f))
+
+    def test_incident_history_shown_on_consistent_chain(self):
+        f = cert.facts(self.data, **self.kw, statement=self.stmt(rollback_count=2, fork_count=1,
+                                                                 latest_incident_time=NOW - 500))
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertEqual(f["receipts"]["incidents"]["rollback_count"], 2)
+        h = cert.render_html(f)
+        self.assertIn("2 rollback(s)", h)
+        self.assertIn("1 fork(s)", h)
+
+    def test_without_registry_key(self):
+        f = cert.facts(self.data, receipts=self.e, now=NOW)
+        self.assertEqual(f["verdict"], "VERIFIED")
+        self.assertEqual(f["receipts"]["anchors"][0]["verdict"], "not verified (no registry key)")
+        self.assertIn("not verified (no registry key)", cert.render_html(f))
+
+    def test_malformed_bundle_raises_and_cli_is_clean(self):
+        with self.assertRaises(cc.ReceiptError):
+            cert.facts(self.data, registry_pub=REG_PK, receipts=self.e[:-1], now=NOW)
+        d = tempfile.mkdtemp()
+        for name, blob in (("c.bin", self.data), ("r.bin", self.e[:-1]), ("k.pub", REG_PK)):
+            with open(os.path.join(d, name), "wb") as fh:
+                fh.write(blob)
+        import subprocess
+        p = subprocess.run([sys.executable, os.path.join(HERE, "cp-certificate.py"), os.path.join(d, "c.bin"),
+                            "--registry-pub", os.path.join(d, "k.pub"), "--receipts", os.path.join(d, "r.bin")],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertIn("registry bundle", p.stderr)
 
 
 if __name__ == "__main__":
