@@ -99,6 +99,7 @@ const char *cp_type_name(uint16_t t)
         "?", "GENESIS", "CHECKPOINT", "GAP", "RESUME", "POWERLOSS", "SHUTDOWN",
         "TAMPER_ATTEMPT", "BLOCKER_SUSPECT", "SENSOR_MISMATCH", "CONFIG", "BOOT",
         "BLOCKER_CLEAR", "ANCHORED", "COUNTER_RESET", "SCALED_FEED", "SCALED_FEED_CLEAR",
+        "TAMPER_SUMMARY",
     };
     return t <= CP_TYPE_MAX ? names[t] : "?";
 }

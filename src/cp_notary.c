@@ -22,6 +22,7 @@ void cp_notary_cfg_default(cp_notary_cfg_t *c)
     c->imu_on_q15 = (int16_t)(0.9 * 32767);
     c->imu_off_q15 = (int16_t)(0.5 * 32767);
     c->tamper_per_s = 5;
+    c->tamper_summary_ns = 10 * NS_PER_S;
     c->model = &cp_ratio_model;
 }
 
@@ -66,6 +67,8 @@ static int emit(cp_notary_t *n, uint16_t type, uint32_t aux, uint64_t aux2)
 }
 
 #define EMIT(n, t, a, a2) do { int e_ = emit(n, t, a, a2); if (e_ != CP_OK) return e_; } while (0)
+
+static int flush_tamper_summary(cp_notary_t *n);
 
 static void reset_window(cp_notary_t *n)
 {
@@ -374,6 +377,10 @@ int cp_notary_step(cp_notary_t *n, uint64_t now, const cp_obs_t *obs)
 {
     uint64_t da, db;
     if (now > n->now) n->now = now;
+    if (n->tamper_sum_pending && n->now - n->tamper_sum_first >= n->cfg.tamper_summary_ns) {
+        int ef = flush_tamper_summary(n);
+        if (ef != CP_OK) return ef;
+    }
     n->motion = obs->motion_q15;
     if (!obs->ok) {
         if (!n->in_gap) {
@@ -402,6 +409,17 @@ int cp_notary_step(cp_notary_t *n, uint64_t now, const cp_obs_t *obs)
     return maybe_checkpoint(n);
 }
 
+static int flush_tamper_summary(cp_notary_t *n)
+{
+    if (n->tamper_sum_pending == 0) return CP_OK;
+    uint32_t cnt = n->tamper_sum_pending;
+    uint64_t span = n->tamper_sum_last - n->tamper_sum_first;
+    n->tamper_sum_pending = 0;
+    n->tamper_sum_first = n->tamper_sum_last = 0;
+    EMIT(n, CP_TAMPER_SUMMARY, cnt, span);
+    return CP_OK;
+}
+
 int cp_notary_tamper(cp_notary_t *n, uint64_t now, uint32_t pid, uint32_t uid, uint16_t path, uint16_t err)
 {
     if (now > n->now) n->now = now;
@@ -410,7 +428,10 @@ int cp_notary_tamper(cp_notary_t *n, uint64_t now, uint32_t pid, uint32_t uid, u
         n->tamper_in_window = 0;
     }
     if (n->tamper_in_window >= n->cfg.tamper_per_s) {
-        n->tamper_suppressed++; /* reported in status, not signed */
+        n->tamper_suppressed++; /* reported in status; count is signed into a TAMPER_SUMMARY */
+        if (n->tamper_sum_pending == 0) n->tamper_sum_first = n->now;
+        n->tamper_sum_last = n->now;
+        n->tamper_sum_pending++;
         return CP_OK;
     }
     n->tamper_in_window++;
@@ -439,6 +460,8 @@ int cp_notary_checkpoint(cp_notary_t *n, uint64_t now)
 int cp_notary_shutdown(cp_notary_t *n, uint64_t now)
 {
     if (now > n->now) n->now = now;
+    int ef = flush_tamper_summary(n);
+    if (ef != CP_OK) return ef;
     EMIT(n, CP_SHUTDOWN, 0, 0);
     return CP_OK;
 }

@@ -36,8 +36,9 @@ enum cp_type {
     CP_COUNTER_RESET = 14,
     CP_SCALED_FEED = 15,
     CP_SCALED_FEED_CLEAR = 16,
+    CP_TAMPER_SUMMARY = 17,
 };
-#define CP_TYPE_MAX    16
+#define CP_TYPE_MAX    17
 #define CP_TYPE_MAX_V1 12
 
 #define CP_FLAG_BLOCKER_ACTIVE 0x0001u

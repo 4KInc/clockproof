@@ -581,6 +581,47 @@ static void test_anchor_and_tamper(void)
     sim_done(&s);
 }
 
+static void test_tamper_summary(void)
+{
+    sim_t s;
+    sim_init(&s, "TEST-VIN-1");
+    run(&s, 2);
+    uint64_t from = s.c.n;
+
+    /* 12 attempts in one 1-s window: 5 signed, 7 suppressed */
+    for (int i = 0; i < 12; i++) CHECK(cp_notary_tamper(&s.n, s.now, 4242, 1001, 2, 1) == CP_OK);
+    CHECK(count(&s, CP_TAMPER_SUMMARY, from) == 0);      /* not flushed yet */
+    CHECK(s.n.tamper_suppressed == 7);                   /* lifetime counter unchanged */
+
+    /* advance exactly to the cadence and step: one summary, count 7, pending reset */
+    s.now += s.cfg.tamper_summary_ns;                    /* == threshold -> flush on >= */
+    cp_obs_t o = obs(&s);
+    CHECK(cp_notary_step(&s.n, s.now, &o) == CP_OK);
+    cp_record_t r;
+    CHECK(count(&s, CP_TAMPER_SUMMARY, from) == 1);
+    CHECK(find(&s, CP_TAMPER_SUMMARY, from, &r) >= 0);
+    CHECK(r.aux == 7);                                   /* suppressed count */
+    CHECK(r.aux2 == 0);                                  /* all at the same s.now -> zero span */
+
+    /* a quiet window emits no further summary */
+    uint64_t after = s.c.n;
+    run(&s, 2);
+    CHECK(count(&s, CP_TAMPER_SUMMARY, after) == 0);
+
+    /* suppression then shutdown before the cadence elapses -> summary precedes SHUTDOWN */
+    uint64_t from2 = s.c.n;
+    for (int i = 0; i < 8; i++) CHECK(cp_notary_tamper(&s.n, s.now, 4242, 1001, 2, 1) == CP_OK);
+    CHECK(cp_notary_shutdown(&s.n, s.now) == CP_OK);
+    int64_t isum = find(&s, CP_TAMPER_SUMMARY, from2, &r);
+    CHECK(isum >= 0 && r.aux >= 1);
+    int64_t ishut = find(&s, CP_SHUTDOWN, from2, NULL);
+    CHECK(isum >= 0 && ishut >= 0 && isum < ishut);
+
+    /* replay a chain containing TAMPER_SUMMARY: start succeeds, no spurious state */
+    CHECK(sim_restart(&s, 1) == CP_OK);
+    sim_done(&s);
+}
+
 /* A chain with every notary event, for the Python verifier. */
 static int mkdemo(const char *dir, const char *out)
 {
@@ -637,6 +678,7 @@ int main(int argc, char **argv)
     test_episode_survives_restart();
     test_config_and_identity();
     test_anchor_and_tamper();
+    test_tamper_summary();
     printf("model: %s\n", cp_ratio_model.source);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;

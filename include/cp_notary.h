@@ -35,6 +35,7 @@ typedef struct {
     int16_t  imu_on_q15;      /* default 0.9 */
     int16_t  imu_off_q15;     /* default 0.5 */
     uint32_t tamper_per_s;    /* TAMPER_ATTEMPT records per second at most, default 5 */
+    uint64_t tamper_summary_ns; /* max latency before suppressed attempts flush to a TAMPER_SUMMARY, default 10 s */
     const cp_ratio_model_t *model; /* default &cp_ratio_model */
 } cp_notary_cfg_t;
 
@@ -100,6 +101,8 @@ typedef struct {
     uint64_t tamper_window_ns;
     uint32_t tamper_in_window, tamper_suppressed;
     uint32_t tamper_signed;         /* TAMPER_ATTEMPT records signed since start */
+    uint32_t tamper_sum_pending;    /* suppressed attempts not yet written to a TAMPER_SUMMARY */
+    uint64_t tamper_sum_first, tamper_sum_last; /* mono_ns of the first/last pending suppressed attempt */
 
     /* counts for status */
     uint64_t events;
