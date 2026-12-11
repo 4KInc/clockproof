@@ -235,6 +235,10 @@ def _summary(f, recs, stale_s, now, db):
     if any(r["name"] == "BLOCKER_SUSPECT" and r["aux"] == 2 for r in recs):
         f["not_checked"].append("Distance while both feeds were silent cannot be measured: "
                                 "those episodes are listed, without metres.")
+    if any(r["name"] == "CONFIG" and r["aux"] == 2 for r in recs):
+        f["not_checked"].append("This chain was resumed by device ID with the VIN not presented "
+                                "(signed CONFIG in the chain): the device ID still had to match, but "
+                                "the operator did not prove it is the hash of a particular car's VIN.")
     if not recs:
         return f
     last = recs[-1]

@@ -242,6 +242,8 @@ def describe(r):
     if n == "CONFIG":
         if a == 1:
             return f"registry key pinned, fingerprint {a2.to_bytes(8, 'little').hex()}"
+        if a == 2:
+            return "resumed by device id (VIN not presented)"
         return f"calibration changed to {a2} um/tick"
     if n == "GAP":
         return f"{GAP_REASON.get(a, a)}" + (f", {a2 / 1e6:.1f} ms" if a2 else "")

@@ -25,6 +25,9 @@
 
 typedef struct {
     const char *vin;          /* device identity: must match the chain's GENESIS */
+    const uint8_t *device_id; /* resume only: 16-byte device ID to match instead of deriving from vin,
+                                 for a chain whose VIN is unavailable. NULL = derive from vin.
+                                 Mutually exclusive with a non-empty vin; never creates a GENESIS. */
     uint32_t um_per_tick;     /* calibration; a change is signed as CONFIG */
     uint64_t ckpt_mm;         /* default 100000 (100 m) */
     uint64_t ckpt_ns;         /* default 10 s */

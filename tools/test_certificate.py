@@ -139,6 +139,17 @@ class CertificateTests(unittest.TestCase):
         f = cert.facts(data, db, registry_pub=tv.REG_PK, statement=statement, now=tv.NOW - 40)
         self.assertFalse(any("VIN not presented" in n for n in f["not_checked"]), f["not_checked"])
 
+    def test_resumed_by_device_id_says_so(self):
+        r = drive(8)
+        d = r[-1]["dist"]
+        r.append(dict(rtype=10, boot=1, mono=20, ta=80, tb=80, dist=d, dist_b=d, aux=2, aux2=0))
+        r.append(dict(rtype=2, boot=1, mono=21, ta=90, tb=90, dist=d + 5000, dist_b=d + 5000))
+        f = cert.facts(build(r), None)
+        self.assertTrue(any("resumed by device ID" in n for n in f["not_checked"]), f["not_checked"])
+        details = [e["detail"] for e in f["events"]]
+        self.assertIn("resumed by device id (VIN not presented)", details)
+        self.assertIn("resumed by device ID", self.page(f))
+
     def test_no_registry_says_so(self):
         f = cert.facts(build(drive(10)), None)
         self.assertEqual(f["verdict"], "VERIFIED")

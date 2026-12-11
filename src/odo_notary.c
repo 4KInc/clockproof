@@ -25,6 +25,7 @@
 #include <pwd.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -455,9 +456,26 @@ static int load_registry_pub(const char *dir)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: odo-notary -V VIN [-d dir] [-u um_per_tick] [-K] [-U user] [-A uplink_user]\n"
-                    "                  [-c core] [-r prio] [-p period_ms] [-I /dev/i2c1 | -I none]\n");
+    fprintf(stderr, "usage: odo-notary (-V VIN | -D device_id_hex) [-d dir] [-u um_per_tick] [-K]\n"
+                    "                  [-U user] [-A uplink_user] [-c core] [-r prio] [-p period_ms]\n"
+                    "                  [-I /dev/i2c1 | -I none]\n"
+                    "  -D resumes an existing chain by its 32-hex device ID when the VIN is\n"
+                    "     unavailable; it never creates a new chain. -V and -D are exclusive.\n");
     exit(2);
+}
+
+/* Parse exactly 32 lowercase/uppercase hex chars into 16 bytes. Returns 0 on success. */
+static int parse_device_id(const char *h, uint8_t out[CP_DEVICE_ID_SIZE])
+{
+    if (strlen(h) != 2 * CP_DEVICE_ID_SIZE) return -1;
+    for (size_t i = 0; i < CP_DEVICE_ID_SIZE; i++) {
+        unsigned v;
+        char c0 = h[2 * i], c1 = h[2 * i + 1];
+        if (!isxdigit((unsigned char)c0) || !isxdigit((unsigned char)c1)) return -1;
+        sscanf(h + 2 * i, "%2x", &v);
+        out[i] = (uint8_t)v;
+    }
+    return 0;
 }
 
 int main(int argc, char **argv)
@@ -465,9 +483,18 @@ int main(int argc, char **argv)
     const char *dir = "/data/cp", *vin = NULL, *user = "cpnotary", *uplink = "cpuplink";
     unsigned um = 50000, core = 2, period_ms = 100;
     int prio = 40, create = 0, opt;
-    while ((opt = getopt(argc, argv, "V:d:u:KU:A:c:r:p:I:")) != -1) {
+    uint8_t device_id[CP_DEVICE_ID_SIZE];
+    int have_device_id = 0;
+    while ((opt = getopt(argc, argv, "V:D:d:u:KU:A:c:r:p:I:")) != -1) {
         switch (opt) {
         case 'V': vin = optarg; break;
+        case 'D':
+            if (parse_device_id(optarg, device_id) != 0) {
+                fprintf(stderr, "odo-notary: -D needs 32 hex chars (16-byte device ID)\n");
+                return 2;
+            }
+            have_device_id = 1;
+            break;
         case 'd': dir = optarg; break;
         case 'u': um = (unsigned)strtoul(optarg, NULL, 0); break;
         case 'K': create = 1; break;
@@ -480,7 +507,7 @@ int main(int argc, char **argv)
         default: usage();
         }
     }
-    if (!vin || !um || !period_ms) usage();
+    if ((vin && have_device_id) || (!vin && !have_device_id) || !um || !period_ms) usage();
     struct passwd *up = getpwnam(uplink);
     if (up) uplink_uid = up->pw_uid;
     else fprintf(stderr, "odo-notary: no user %s: anchors will be refused\n", uplink);
@@ -556,6 +583,7 @@ int main(int argc, char **argv)
     cp_notary_cfg_t cfg;
     cp_notary_cfg_default(&cfg);
     cfg.vin = vin;
+    cfg.device_id = have_device_id ? device_id : NULL;
     cfg.um_per_tick = um;
     cfg.registry_pub = registry_pinned ? registry_pub : NULL;
     cfg.sidecar_dir = dir;

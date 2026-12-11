@@ -116,11 +116,14 @@ on the device). There is no GNSS position, wall-clock time of day or driver data
 The device ID is a hash of the VIN; the registry's enrollment table maps one to the
 other. A registry can also enrol a device by that hash alone (`enroll --vin-hash`),
 without the VIN in hand — useful when a device's chain outlives the record of its
-VIN. Enrollment is the trusted install step either way; using the hash skips only
-the check that the device ID is the hash of a particular car's VIN. The signed head
-statement records which was used (`enroll_method`), and the certificate says "VIN
-not presented" when it was the hash. The registry's receive time appears in
-`ANCHORED` records.
+VIN. The notary has the symmetric escape hatch on the device: `odo-notary -D
+<device_id_hex>` resumes an existing chain by its device ID (never creates one),
+signing a `CONFIG` record "resumed by device id (VIN not presented)" into the chain.
+Enrollment is the trusted install step either way; using the hash skips only the
+check that the device ID is the hash of a particular car's VIN. The signed head
+statement records which the registry used (`enroll_method`), the chain's `CONFIG`
+records which the device used, and the certificate says "VIN not presented" for
+either. The registry's receive time appears in `ANCHORED` records.
 
 ## Honest framing
 

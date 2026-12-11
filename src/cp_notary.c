@@ -97,9 +97,11 @@ static int flush_tamper_summary(cp_notary_t *n);
 static int flush_rej_summary(cp_notary_t *n);
 
 /* CONFIG aux values: 0 = calibration (aux2 = um/tick), 1 = pinned registry key
- * (aux2 = first 8 bytes of its key_id, little-endian). */
+ * (aux2 = first 8 bytes of its key_id, little-endian), 2 = chain resumed by device
+ * ID with the VIN not presented (aux2 = 0). */
 #define CONFIG_CALIBRATION 0u
 #define CONFIG_REGISTRY_KEY 1u
+#define CONFIG_RESUMED_BY_ID 2u
 
 static void reset_window(cp_notary_t *n)
 {
@@ -382,10 +384,15 @@ int cp_notary_start(cp_notary_t *n, cp_chain_t *c, const cp_notary_cfg_t *cfg,
     n->now = now;
     n->motion = obs ? obs->motion_q15 : -1;
     n->last_anchor = NEVER;
-    if (!cfg->vin || !cfg->vin[0] || !cfg->um_per_tick) return CP_ERR_ARG;
-    cp_device_id(cfg->vin, id);
+    int by_id = cfg->device_id != NULL;
+    int has_vin = cfg->vin && cfg->vin[0];
+    if (!cfg->um_per_tick) return CP_ERR_ARG;
+    if (by_id == has_vin) return CP_ERR_ARG; /* exactly one of vin / device_id */
+    if (by_id) memcpy(id, cfg->device_id, sizeof id);
+    else cp_device_id(cfg->vin, id);
 
     if (c->n == 0) {
+        if (by_id) return CP_ERR_ARG; /* device_id is resume-only; a new chain needs a VIN */
         memcpy(c->device_id, id, sizeof id);
         n->boot_id = 1;
         n->chain_um_per_tick = cfg->um_per_tick;
@@ -426,6 +433,7 @@ int cp_notary_start(cp_notary_t *n, cp_chain_t *c, const cp_notary_cfg_t *cfg,
         n->chain_um_per_tick = cfg->um_per_tick;
         EMIT(n, CP_CONFIG, CONFIG_CALIBRATION, cfg->um_per_tick);
     }
+    if (by_id) EMIT(n, CP_CONFIG, CONFIG_RESUMED_BY_ID, 0); /* VIN not presented this resume */
     e = emit_reg_config(n);
     if (e != CP_OK) return e;
     if (!obs || !obs->ok) { n->in_gap = 1; EMIT(n, CP_GAP, 1, obs ? obs->stale_ns : 0); }

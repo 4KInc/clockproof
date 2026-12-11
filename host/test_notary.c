@@ -451,6 +451,63 @@ static void test_counter_reset(void)
     sim_done(&s);
 }
 
+static void test_resume_by_device_id(void)
+{
+    sim_t s;
+    uint8_t id[CP_DEVICE_ID_SIZE];
+    cp_device_id("TEST-VIN-1", id);
+
+    /* Build a real chain with a VIN, drive, shut down cleanly. */
+    sim_init(&s, "TEST-VIN-1");
+    run(&s, 20);
+    uint64_t km = cp_notary_km_mm(&s.n);
+    CHECK(cp_notary_shutdown(&s.n, s.now) == CP_OK);
+    s.ta = s.tb = 0;
+    s.now = 3000000000ull;
+    uint64_t from = s.c.n;
+
+    /* Resume by device ID, no VIN: matches -> OK, a CONFIG(aux=2) honesty record,
+       no COUNTER_RESET, odometer preserved and then advances normally. */
+    s.cfg.vin = NULL;
+    s.cfg.device_id = id;
+    CHECK(sim_restart(&s, 0) == CP_OK);
+    cp_record_t r;
+    CHECK(find(&s, CP_CONFIG, from, &r) >= 0 && r.aux == 2);   /* CONFIG_RESUMED_BY_ID */
+    CHECK(count(&s, CP_COUNTER_RESET, from) == 0);
+    CHECK(cp_notary_km_mm(&s.n) == km);
+    run(&s, 5);
+    CHECK(cp_notary_km_mm(&s.n) == s.truth_a_um / 1000);
+
+    /* A mismatched device ID is refused, exactly like a wrong VIN. */
+    uint8_t bad[CP_DEVICE_ID_SIZE];
+    memcpy(bad, id, sizeof bad); bad[0] ^= 0xff;
+    s.cfg.device_id = bad;
+    CHECK(sim_restart(&s, 0) == CP_ERR_ARG);
+
+    /* -V and --device-id together is refused (mutually exclusive). */
+    s.cfg.device_id = id; s.cfg.vin = "TEST-VIN-1";
+    CHECK(sim_restart(&s, 0) == CP_ERR_ARG);
+    sim_done(&s);
+
+    /* --device-id never creates a GENESIS: an empty chain is refused. */
+    sim_t e;
+    memset(&e, 0, sizeof e);
+    strcpy(e.dir, "/tmp/cpnot.XXXXXX");
+    if (!mkdtemp(e.dir)) { perror("mkdtemp"); exit(2); }
+    if (cp_key_load(e.dir, 1, e.sk, e.pk) != CP_OK) exit(2);
+    if (cp_chain_open(&e.c, e.dir, e.sk, e.pk, NULL) != CP_OK) exit(2);
+    cp_notary_cfg_default(&e.cfg);
+    e.cfg.vin = NULL;
+    e.cfg.um_per_tick = UM;
+    e.cfg.device_id = id;
+    e.now = 1000000000ull; e.ok = 1; e.pid = 100;
+    cp_obs_t o = obs(&e);
+    CHECK(e.c.n == 0);
+    CHECK(cp_notary_start(&e.n, &e.c, &e.cfg, e.now, 0, &o) == CP_ERR_ARG);
+    CHECK(e.c.n == 0);
+    sim_done(&e);
+}
+
 static void test_restart_same_boot(void)
 {
     sim_t s;
@@ -979,6 +1036,7 @@ int main(int argc, char **argv)
     test_sampler_gap();
     test_counter_reset();
     test_restart_same_boot();
+    test_resume_by_device_id();
     test_reboots();
     test_episode_survives_restart();
     test_config_and_identity();
