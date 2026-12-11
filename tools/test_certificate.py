@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpchain as cc  # noqa: E402
 from test_registry import drive  # noqa: E402
-from test_verify import build, good, AnchorVerdictTests as AV, NOW, REG_PK  # noqa: E402
+from test_verify import build, good, NOW, REG_PK  # noqa: E402
 import test_verify as tv  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("cpcert", os.path.join(HERE, "cp-certificate.py"))
@@ -154,9 +154,9 @@ class BundleTests(unittest.TestCase):
     """The portable registry bundle: receipts sidecar + head statement, pinned registry key."""
 
     def setUp(self):
-        self.av = AV()
+        self.av = tv.AnchorVerdictTests()
         self.e = self.av.entry()
-        self.data = build(good() + [AV.anchor(self.e)])
+        self.data = build(good() + [tv.AnchorVerdictTests.anchor(self.e)])
         self.recs, _, _ = cc.verify_export(self.data, tv.PK)
         self.kw = dict(registry_pub=REG_PK, receipts=self.e, now=NOW)
 
@@ -186,6 +186,12 @@ class BundleTests(unittest.TestCase):
         h = cert.render_html(f)
         self.assertIn("2 rollback(s)", h)
         self.assertIn("1 fork(s)", h)
+
+    def test_plain_certificate_has_no_receipts_section(self):
+        f = cert.facts(self.data, now=NOW)
+        self.assertIsNone(f["receipts"])
+        self.assertNotIn("Anchor receipts", cert.render_html(f))
+        self.assertFalse(any("receipts" in t for t in f["not_checked"]))
 
     def test_without_registry_key(self):
         f = cert.facts(self.data, receipts=self.e, now=NOW)

@@ -116,7 +116,10 @@ def facts(data, db=None, pubkey=None, stale_s=120, now=None, registry_pub=None, 
         f["not_checked"].append("Device identity: this is a format v1 chain, which has none.")
 
     # 1b. The registry bundle: anchor receipts and the head statement (verdicts come from cpchain).
-    f["bundle_verdict"] = _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now, check)
+    f["bundle_verdict"] = None
+    if registry_pub or receipts or statement:  # only when a bundle is in play
+        f["bundle_verdict"] = _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now,
+                                      check)
 
     # 2. The registry: is this the latest history it has seen?
     if db is None:
@@ -190,9 +193,14 @@ def _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now
                                 "out from the registry's signed state.")
     own = [a for a in res["anchors"] if a["seq"] is not None]
     ok_overall = ("VERIFIED", "no anchors", "anchor, no receipt (unsigned)")
-    if own:
-        check(res["overall"] in ok_overall, "Anchor receipts verified against the pinned registry key "
-              f"({cc.fingerprint(registry_pub)}): {res['overall']}")
+    if res["overall"] == "VERIFIED":
+        check(True, "Anchor receipts verified against the pinned registry key "
+              f"({cc.fingerprint(registry_pub)})")
+    elif res["overall"] == "anchor, no receipt (unsigned)":
+        check(True, "No anchor receipts to verify: the chain predates registry receipts")
+    elif own:
+        check(False, f"Anchor receipts against the pinned registry key ({cc.fingerprint(registry_pub)}): "
+                     f"{res['overall']}")
     if st:
         check(st["verdict"] == "OK", f"Registry head statement: {st['verdict']}")
     if st and st["verdict"] != "OK":
