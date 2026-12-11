@@ -6,7 +6,7 @@ CFLAGS  ?= -O2 -g
 CFLAGS  += -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror \
            -Iinclude -Ithird_party/monocypher
 MONO    := third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
-CORE    := src/cp_record.c src/cp_chain.c
+CORE    := src/cp_record.c src/cp_chain.c src/cp_receipt.c
 NOTARY  := src/cp_notary.c src/cp_ratio.c
 PY      ?= .venv/bin/python
 
@@ -78,6 +78,10 @@ build/host/test_notary: host/test_notary.c $(NOTARY) $(CORE) $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -o $@ host/test_notary.c $(NOTARY) $(CORE) $(MONO) -lm
 
+build/host/test_receipt: host/test_receipt.c $(CORE) $(MONO) include/*.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -o $@ host/test_receipt.c $(CORE) $(MONO)
+
 build/host/odo-uplink: src/odo_uplink.c src/cp_record.c $(MONO) include/*.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -o $@ src/odo_uplink.c src/cp_record.c $(MONO)
@@ -95,11 +99,12 @@ build/host/test_tick: host/test_tick.c include/cp_tick.h
 	$(CC) $(CFLAGS) -o $@ host/test_tick.c
 
 host-test: build/host/test_chain build/host/test_tick build/host/test_notary build/host/odo-uplink \
-           build/host/test_imu build/host/imu-features
+           build/host/test_imu build/host/imu-features build/host/test_receipt
 	./build/host/test_tick
 	./build/host/test_imu
 	./build/host/test_chain
 	./build/host/test_notary
+	./build/host/test_receipt
 	rm -rf build/host/notary-demo && ./build/host/test_notary mkdemo build/host/notary-demo build/host/notary-demo.bin
 	$(PY) tools/cp-verify.py build/host/notary-demo.bin build/host/notary-demo/key.pub --no-colour
 	rm -rf build/host/demo && ./build/host/test_chain mkdemo build/host/demo build/host/demo.bin

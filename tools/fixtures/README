@@ -1,0 +1,6 @@
+TEST ONLY.
+
+test-registry.seed is 32 raw bytes, byte i = (i*7 + 0x41) & 0xff. It is the
+registry keypair seed for the host tests and the cross-language receipt vector
+(tools/test_receipt.py, host/test_receipt.c). It is public, committed, and
+worthless: it is NEVER the key behind examples/registry.pub.
