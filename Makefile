@@ -46,6 +46,13 @@ $(QOUT)/odo-notary: src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.c src/cp_shm.c -lm
 
+# TEST/DEMO ONLY: notary that holds 30 s in the fsync->ANCHORED gap (-DCP_FAULT_PULL) for the
+# Step 4 power-pull demo. Deliberately NOT in QTARGETS, so `make qnx` never builds it. Build
+# explicitly: scripts/build.sh build/aarch64le/odo-notary-faultpull
+$(QOUT)/odo-notary-faultpull: src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.c src/cp_shm.c include/*.h
+	@mkdir -p $(@D)
+	$(QCC) $(QCFLAGS) -DCP_FAULT_PULL -o $@ src/odo_notary.c $(NOTARY) $(CORE) $(MONO) $(IMU) src/cp_rt.c src/cp_shm.c -lm
+
 $(QOUT)/odo-imu: src/odo_imu.c $(IMU) src/cp_shm.c include/*.h
 	@mkdir -p $(@D)
 	$(QCC) $(QCFLAGS) -o $@ src/odo_imu.c $(IMU) src/cp_shm.c -lm

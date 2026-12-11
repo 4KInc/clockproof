@@ -6,6 +6,24 @@
 #include "cp_record.h"
 #include "cp_sidecar.h"
 
+#ifdef CP_FAULT_PULL
+/* TEST/DEMO ONLY. Compiled only into the odo-notary-faultpull target (-DCP_FAULT_PULL),
+ * never into the production build (make qnx / QTARGETS) or the host tests. It holds the
+ * notary in the fsync->ANCHORED gap so an external power pull lands an orphan receipt
+ * (sidecar fsynced) with no ANCHORED record. See src/cp_notary.c anchored_receipt(). */
+#include <stdio.h>
+#include <unistd.h>
+static void cp_fault_pull_hook(void)
+{
+    fprintf(stderr, "odo-notary: CP_FAULT_PULL: sidecar fsynced, ANCHORED NOT yet written."
+                    " PULL NOW (holding 30 s)...\n");
+    fflush(stderr);
+    sleep(30);
+    fprintf(stderr, "odo-notary: CP_FAULT_PULL: 30 s elapsed with no pull; writing ANCHORED normally.\n");
+    fflush(stderr);
+}
+#endif
+
 #define NS_PER_S   1000000000ull
 #define NEVER      UINT64_MAX
 
@@ -577,6 +595,9 @@ static int anchored_receipt(cp_notary_t *n, uint64_t seq, uint32_t recv_time,
     /* Sidecar first, fsynced: a crash after this leaves an orphan receipt, never an
      * ANCHORED whose receipt is missing. */
     if (n->cfg.sidecar_dir && cp_sidecar_append(n->cfg.sidecar_dir, entry) != 0) return CP_ERR_IO;
+#ifdef CP_FAULT_PULL
+    cp_fault_pull_hook(); /* TEST/DEMO build only; see the guard block near the top of this file */
+#endif
     EMIT_FULL(n, CP_ANCHORED, recv_time, R.anchored_seq, CP_FLAG_RECEIPT, commit);
     n->last_anchor = R.anchored_seq;
     memcpy(n->last_commit, commit, sizeof commit);
