@@ -478,6 +478,26 @@ static void test_resume_by_device_id(void)
     run(&s, 5);
     CHECK(cp_notary_km_mm(&s.n) == s.truth_a_um / 1000);
 
+    /* A second consecutive resume-by-ID must not forge a calibration change:
+       restore() replays the earlier CONFIG(aux=2) and must leave um_per_tick intact. */
+    CHECK(cp_notary_shutdown(&s.n, s.now) == CP_OK);
+    s.ta = s.tb = 0; s.now += 1000000000ull;
+    uint64_t from2 = s.c.n;
+    CHECK(sim_restart(&s, 0) == CP_OK);
+    CHECK(s.n.chain_um_per_tick == UM);
+    {
+        int calib = 0, marks = 0;
+        cp_record_t rr;
+        for (uint64_t i = from2; i < s.c.n; i++)
+            if (cp_chain_read(&s.c, i, &rr) == CP_OK && rr.type == CP_CONFIG) {
+                if (rr.aux == 0) calib++;   /* CONFIG_CALIBRATION: must not appear */
+                if (rr.aux == 2) marks++;   /* CONFIG_RESUMED_BY_ID: exactly one */
+            }
+        CHECK(calib == 0);
+        CHECK(marks == 1);
+    }
+    CHECK(cp_notary_km_mm(&s.n) == s.truth_a_um / 1000);
+
     /* A mismatched device ID is refused, exactly like a wrong VIN. */
     uint8_t bad[CP_DEVICE_ID_SIZE];
     memcpy(bad, id, sizeof bad); bad[0] ^= 0xff;

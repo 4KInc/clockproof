@@ -326,7 +326,8 @@ static int restore(cp_notary_t *n)
         case CP_GENESIS: n->chain_um_per_tick = (uint32_t)r.aux2; break;
         case CP_CONFIG:
             if (r.aux == CONFIG_REGISTRY_KEY) { n->reg_fp_valid = 1; n->reg_fp = r.aux2; }
-            else n->chain_um_per_tick = (uint32_t)r.aux2;
+            else if (r.aux == CONFIG_CALIBRATION) n->chain_um_per_tick = (uint32_t)r.aux2;
+            /* CONFIG_RESUMED_BY_ID (and any future sub-kind) carries no calibration: ignore */
             break;
         case CP_ANCHORED:
             n->last_anchor = r.aux2;
