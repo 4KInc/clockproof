@@ -45,7 +45,8 @@ RECEIPT = dict(status=1, anchored_seq=0x0102030405, recv_time=1790000000, km_a_m
                km_b_mm=123450000, device_id=DEV, head_hash=HEAD, key_id=bytes.fromhex(KEYID_HEX))
 STATEMENT = dict(device_id=DEV, anchored_seq=0x0102030405, head_hash=HEAD, km_a_mm=123456789,
                  km_b_mm=123450000, issued_time=1790000100, rollback_count=2, fork_count=1,
-                 latest_incident_time=1790000050, key_id=bytes.fromhex(KEYID_HEX))
+                 latest_incident_time=1790000050, key_id=bytes.fromhex(KEYID_HEX),
+                 enroll_method=0)
 BIN = os.path.join(ROOT, "build", "host", "test_receipt")
 
 
@@ -93,6 +94,27 @@ class ReceiptVector(unittest.TestCase):
             m = bytearray(S)
             m[i // 8] ^= 1 << (i % 8)
             self.assertFalse(rc.check_statement(PUB, bytes(m), sig), f"bit {i}")
+
+    def test_statement_enroll_method(self):
+        # Byte 5 (a former reserved pad byte) carries enroll_method: 0 = VIN
+        # presented (standard), 1 = VIN hash only. method=0 is byte-identical to
+        # the old all-zero pad, so S_HEX and SIGS_HEX above are unchanged.
+        s0 = rc.pack_statement(STATEMENT)
+        self.assertEqual(s0[5], 0)
+        self.assertEqual(s0.hex(), S_HEX)                 # method 0 == legacy bytes
+        hashed = dict(STATEMENT, enroll_method=1)
+        s1 = rc.pack_statement(hashed)
+        self.assertEqual(s1[5], 1)
+        self.assertEqual(s1[:5], s0[:5])                  # only byte 5 differs
+        self.assertEqual(s1[6:], s0[6:])
+        self.assertEqual(rc.unpack_statement(s1), hashed)
+        self.assertEqual(rc.unpack_statement(s0)["enroll_method"], 0)
+        # bytes 6-7 stay reserved: nonzero there is still rejected
+        for i in (6, 7):
+            bad = bytearray(s1)
+            bad[i] = 1
+            with self.assertRaises(ValueError):
+                rc.unpack_statement(bytes(bad))
 
     def test_unpack_rejects_bad(self):
         R = rc.pack_receipt(RECEIPT)

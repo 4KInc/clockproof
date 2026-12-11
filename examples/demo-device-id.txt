@@ -1,0 +1,17 @@
+Clockproof demonstrator rig — device ID (genesis of the 275 km chain)
+
+  4f3a514f0cd16d1997fefb5d037f471a
+
+This is cp_device_id(VIN) = BLAKE2b-16("CPDEV1:" || VIN), read from the GENESIS
+record of the rig's chain. The VIN string itself was set at first enrollment
+(2026-09-02) and is not recorded here or anywhere in the repo.
+
+Enrol the rig's chain against this ID without the VIN:
+
+  cp-registry.py enroll <chain-export> --vin-hash 4f3a514f0cd16d1997fefb5d037f471a
+
+The registry reads the real ID from GENESIS and refuses if it disagrees with the
+value above, so a wrong paste cannot enrol the wrong chain. Enrollment this way is
+recorded as method "vin_hash"; the head statement sets enroll_method=1 and the
+certificate notes "VIN not presented". See README "Honest framing" and
+docs/FORMAT.md (head statement byte 5).

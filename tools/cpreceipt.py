@@ -25,7 +25,12 @@ STATEMENT_MAGIC = b"CPHS"
 VERSION = 1
 
 RECEIPT_FMT = "<4sBBHQQQQ16s32s16s"
-STATEMENT_FMT = "<4sB3x16sQ32sQQQIIQ16s"
+# Statement byte 5 (a former reserved pad byte) is enroll_method:
+#   0 = VIN presented and matched at enrollment (standard)
+#   1 = enrolled by VIN hash only (VIN not presented to the registry)
+# method 0 is byte-identical to the old all-zero pad, so old statements parse
+# unchanged. Bytes 6-7 stay reserved and must be zero.
+STATEMENT_FMT = "<4sBB2x16sQ32sQQQIIQ16s"
 assert struct.calcsize(RECEIPT_FMT) == RECEIPT_SIZE
 assert struct.calcsize(STATEMENT_FMT) == STATEMENT_SIZE
 
@@ -72,7 +77,8 @@ def check_receipt(pub, R, sig):
 
 
 def pack_statement(s):
-    return struct.pack(STATEMENT_FMT, STATEMENT_MAGIC, VERSION, s["device_id"], s["anchored_seq"],
+    return struct.pack(STATEMENT_FMT, STATEMENT_MAGIC, VERSION, s.get("enroll_method", 0),
+                       s["device_id"], s["anchored_seq"],
                        s["head_hash"], s["km_a_mm"], s["km_b_mm"], s["issued_time"],
                        s["rollback_count"], s["fork_count"], s["latest_incident_time"],
                        s["key_id"])
@@ -81,12 +87,12 @@ def pack_statement(s):
 def unpack_statement(b):
     if len(b) != STATEMENT_SIZE:
         raise ValueError("bad statement size")
-    (magic, ver, dev, seq, head, ka, kb, issued, rb, fk, inc, kid) = struct.unpack(STATEMENT_FMT, b)
-    if magic != STATEMENT_MAGIC or ver != VERSION or b[5:8] != b"\0\0\0":
+    (magic, ver, method, dev, seq, head, ka, kb, issued, rb, fk, inc, kid) = struct.unpack(STATEMENT_FMT, b)
+    if magic != STATEMENT_MAGIC or ver != VERSION or b[6:8] != b"\0\0":
         raise ValueError("bad statement magic/version")
     return dict(device_id=dev, anchored_seq=seq, head_hash=head, km_a_mm=ka, km_b_mm=kb,
                 issued_time=issued, rollback_count=rb, fork_count=fk,
-                latest_incident_time=inc, key_id=kid)
+                latest_incident_time=inc, key_id=kid, enroll_method=method)
 
 
 def sign_statement(sk, S):

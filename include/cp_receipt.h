@@ -28,6 +28,7 @@ typedef struct {
     uint32_t rollback_count, fork_count;
     uint64_t latest_incident_time;
     uint8_t  key_id[16];
+    uint8_t  enroll_method; /* statement byte 5: 0 = VIN presented, 1 = VIN hash only */
 } cp_statement_t;
 
 void cp_receipt_pack(const cp_receipt_t *r, uint8_t out[CP_RECEIPT_SIZE]);

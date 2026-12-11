@@ -106,6 +106,17 @@ static int selftest(void)
     cp_statement_pack(&s, S);
     CHECK(cp_receipt_unpack(R, &r2) == 0 && memcmp(&r, &r2, sizeof r) == 0);
     CHECK(cp_statement_unpack(S, &s2) == 0 && memcmp(&s, &s2, sizeof s) == 0);
+    {   /* enroll_method rides in statement byte 5; method 1 round-trips, 0 is legacy bytes */
+        uint8_t Sm[CP_STATEMENT_SIZE];
+        cp_statement_t sm = s, sm2;
+        CHECK(S[5] == 0);
+        sm.enroll_method = 1;
+        cp_statement_pack(&sm, Sm);
+        CHECK(Sm[5] == 1 && memcmp(Sm + 6, S + 6, CP_STATEMENT_SIZE - 6) == 0 && memcmp(Sm, S, 5) == 0);
+        CHECK(cp_statement_unpack(Sm, &sm2) == 0 && sm2.enroll_method == 1);
+        Sm[6] = 1; /* reserved byte must stay zero */
+        CHECK(cp_statement_unpack(Sm, &sm2) == -1);
+    }
     {
         uint8_t m[22 + CP_RECEIPT_SIZE];
         memcpy(m, "clockproof-receipt-v1", 22);

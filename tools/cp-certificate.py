@@ -203,6 +203,11 @@ def _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now
                      f"{res['overall']}")
     if st:
         check(st["verdict"] == "OK", f"Registry head statement: {st['verdict']}")
+    if st and st.get("enroll_method") == 1:
+        f["not_checked"].append(
+            "Enrolled by VIN hash (VIN not presented): the registry fixed this device by its "
+            "ID hash, not by matching a VIN, so this certificate does not attest that the chain's "
+            "device is the physical car. Enrolment is the trusted install step either way.")
     if st and st["verdict"] != "OK":
         return st["verdict"]
     if res["overall"] not in ok_overall:

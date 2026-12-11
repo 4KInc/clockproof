@@ -114,7 +114,13 @@ counts, distance in millimetres for both feeds, a monotonic timestamp, the boot
 number, flags and the event fields (for a refused write: pid, uid, path and errno
 on the device). There is no GNSS position, wall-clock time of day or driver data.
 The device ID is a hash of the VIN; the registry's enrollment table maps one to the
-other. The registry's receive time appears in `ANCHORED` records.
+other. A registry can also enrol a device by that hash alone (`enroll --vin-hash`),
+without the VIN in hand — useful when a device's chain outlives the record of its
+VIN. Enrollment is the trusted install step either way; using the hash skips only
+the check that the device ID is the hash of a particular car's VIN. The signed head
+statement records which was used (`enroll_method`), and the certificate says "VIN
+not presented" when it was the hash. The registry's receive time appears in
+`ANCHORED` records.
 
 ## Honest framing
 

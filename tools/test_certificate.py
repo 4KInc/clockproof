@@ -114,6 +114,31 @@ class CertificateTests(unittest.TestCase):
         h = self.page(f)
         self.assertIn("does NOT match", h)
 
+    def test_enrolled_by_vin_hash_says_so(self):
+        seed = open(os.path.join(HERE, "fixtures", "test-registry.seed"), "rb").read()
+        tmp = tempfile.mkdtemp()
+        db = reg.open_db(os.path.join(tmp, "r.sqlite"))
+        reg.keygen(os.path.join(tmp, "registry.key"), seed)
+        data = build(episodes()[:12])
+        dev = cc.device_id_for("TEST-VIN-1").hex()
+        reg.enroll(db, data, vin_hash=dev, now=tv.NOW - 100)
+        statement = reg.issue_statement(db, dev, now=tv.NOW - 50)
+        f = cert.facts(data, db, registry_pub=tv.REG_PK, statement=statement, now=tv.NOW - 40)
+        self.assertTrue(any("VIN not presented" in n for n in f["not_checked"]), f["not_checked"])
+        self.assertIn("VIN not presented", self.page(f))
+
+    def test_enrolled_by_vin_has_no_hash_caveat(self):
+        seed = open(os.path.join(HERE, "fixtures", "test-registry.seed"), "rb").read()
+        tmp = tempfile.mkdtemp()
+        db = reg.open_db(os.path.join(tmp, "r.sqlite"))
+        reg.keygen(os.path.join(tmp, "registry.key"), seed)
+        data = build(episodes()[:12])
+        dev = cc.device_id_for("TEST-VIN-1").hex()
+        reg.enroll(db, data, "TEST-VIN-1", now=tv.NOW - 100)
+        statement = reg.issue_statement(db, dev, now=tv.NOW - 50)
+        f = cert.facts(data, db, registry_pub=tv.REG_PK, statement=statement, now=tv.NOW - 40)
+        self.assertFalse(any("VIN not presented" in n for n in f["not_checked"]), f["not_checked"])
+
     def test_no_registry_says_so(self):
         f = cert.facts(build(drive(10)), None)
         self.assertEqual(f["verdict"], "VERIFIED")

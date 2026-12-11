@@ -89,6 +89,7 @@ void cp_statement_pack(const cp_statement_t *s, uint8_t out[CP_STATEMENT_SIZE])
     memset(out, 0, CP_STATEMENT_SIZE);
     memcpy(out, "CPHS", 4);
     out[4] = 1;
+    out[5] = s->enroll_method; /* 0 = VIN presented, 1 = VIN hash only; bytes 6-7 reserved */
     memcpy(out + 8, s->device_id, 16);
     put64(out + 24, s->anchored_seq);
     memcpy(out + 32, s->head_hash, 32);
@@ -103,7 +104,8 @@ void cp_statement_pack(const cp_statement_t *s, uint8_t out[CP_STATEMENT_SIZE])
 
 int cp_statement_unpack(const uint8_t in[CP_STATEMENT_SIZE], cp_statement_t *s)
 {
-    if (memcmp(in, "CPHS", 4) != 0 || in[4] != 1 || in[5] || in[6] || in[7]) return -1;
+    if (memcmp(in, "CPHS", 4) != 0 || in[4] != 1 || in[6] || in[7]) return -1;
+    s->enroll_method = in[5];
     memcpy(s->device_id, in + 8, 16);
     s->anchored_seq = get64(in + 24);
     memcpy(s->head_hash, in + 32, 32);

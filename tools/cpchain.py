@@ -341,7 +341,7 @@ def verify_statement(recs, statement_bytes, pub, max_age, now, future_tol):
         raise ReceiptError(f"statement is {len(statement_bytes)} bytes, expected "
                            f"{cr.STATEMENT_SIZE + 64}")
     S, sig = statement_bytes[:cr.STATEMENT_SIZE], statement_bytes[cr.STATEMENT_SIZE:]
-    out = dict(verdict=None, issued_time=None, stale=False, anchored_seq=None)
+    out = dict(verdict=None, issued_time=None, stale=False, anchored_seq=None, enroll_method=None)
     if pub is None:
         out["verdict"] = "not verified (no registry key)"
         return out
@@ -354,6 +354,7 @@ def verify_statement(recs, statement_bytes, pub, max_age, now, future_tol):
         out["verdict"] = "wrong key"
         return out
     out.update(issued_time=st["issued_time"], anchored_seq=st["anchored_seq"],
+               enroll_method=st["enroll_method"],
                incidents=dict(rollback_count=st["rollback_count"], fork_count=st["fork_count"],
                               latest_incident_time=st["latest_incident_time"],
                               issued_time=st["issued_time"]))

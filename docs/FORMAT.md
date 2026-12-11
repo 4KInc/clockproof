@@ -184,7 +184,8 @@ incident history. A statement file is `S` (120) || `sig` (64) = 184 bytes.
 |---:|---:|---|
 | 0 | 4 | `magic` `CPHS` |
 | 4 | 1 | `version` `1` |
-| 5 | 3 | reserved, zero |
+| 5 | 1 | `enroll_method`: 0 = VIN presented and matched at enrollment; 1 = enrolled by VIN hash only (VIN not presented). 0 is byte-identical to the old all-zero pad, so older statements parse unchanged |
+| 6 | 2 | reserved, zero |
 | 8 | 16 | `device_id` |
 | 24 | 8 | `anchored_seq` |
 | 32 | 32 | `head_hash` |

@@ -92,6 +92,39 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises((SystemExit, cc.ChainError)):
             reg.enroll(self.db, build(drive(5), version=1))
 
+    def test_enroll_by_vin_hash(self):
+        # The operator asserts the expected device hash; the registry reads the
+        # real hash from GENESIS and enrols only if they agree. VIN stays NULL.
+        res = reg.enroll(self.db, build(drive(10)), vin_hash=DEV, now=1000)
+        self.assertEqual(res["status"], "ENROLLED")
+        row = self.db.execute("SELECT vin, method FROM devices WHERE device_id=?", (DEV,)).fetchone()
+        self.assertIsNone(row["vin"])
+        self.assertEqual(row["method"], "vin_hash")
+
+    def test_enroll_vin_hash_mismatch_refused(self):
+        with self.assertRaises(SystemExit):
+            reg.enroll(self.db, build(drive(5)), vin_hash="00" * 16, now=1000)
+        # nothing enrolled
+        self.assertIsNone(self.db.execute("SELECT 1 FROM devices").fetchone())
+
+    def test_enroll_by_vin_records_method(self):
+        self.enroll()  # enrolled with a real VIN
+        row = self.db.execute("SELECT method FROM devices WHERE device_id=?", (DEV,)).fetchone()
+        self.assertEqual(row["method"], "vin")
+
+    def test_statement_enroll_method_byte(self):
+        # VIN-hash enrolment -> signed statement byte 5 == 1; the verifier reports it.
+        reg.enroll(self.db, build(drive(10)), vin_hash=DEV, now=1000)
+        stmt = reg.issue_statement(self.db, DEV, now=2000)
+        self.assertEqual(stmt[5], 1)
+        st = cr.unpack_statement(stmt[:cr.STATEMENT_SIZE])
+        self.assertEqual(st["enroll_method"], 1)
+
+    def test_statement_vin_method_byte_zero(self):
+        self.enroll()  # VIN presented
+        stmt = reg.issue_statement(self.db, DEV, now=2000)
+        self.assertEqual(stmt[5], 0)
+
     # ---- classifications
 
     def test_ok_continues_and_advances(self):

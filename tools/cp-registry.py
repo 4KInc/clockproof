@@ -63,7 +63,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS devices (
     device_id TEXT PRIMARY KEY, pubkey TEXT NOT NULL, vin TEXT,
     enrolled_at REAL NOT NULL, last_upload REAL,
-    flag TEXT, flag_detail TEXT, flag_time REAL);
+    flag TEXT, flag_detail TEXT, flag_time REAL,
+    method TEXT);  -- "vin" (VIN presented and matched) or "vin_hash" (VIN not presented)
 CREATE TABLE IF NOT EXISTS records (
     device_id TEXT NOT NULL, seq INTEGER NOT NULL, hash TEXT NOT NULL,
     PRIMARY KEY (device_id, seq));
@@ -85,6 +86,9 @@ def open_db(path):
     db = sqlite3.connect(path, isolation_level=None)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    # Migrate a database created before the method column existed.
+    if "method" not in {r["name"] for r in db.execute("PRAGMA table_info(devices)")}:
+        db.execute("ALTER TABLE devices ADD COLUMN method TEXT")
     return db
 
 
@@ -138,6 +142,8 @@ def issue_statement(db, device, now=None):
     a = db.execute("SELECT * FROM anchor WHERE device_id=?", (device,)).fetchone()
     if a is None:
         raise SystemExit(f"device {device} is not enrolled")
+    d = db.execute("SELECT method FROM devices WHERE device_id=?", (device,)).fetchone()
+    enroll_method = 1 if d and d["method"] == "vin_hash" else 0
     sk = registry_key(db)
     pub = bytes(sk.verify_key)
     n = {s: c for s, c in db.execute("SELECT status, COUNT(*) FROM decisions WHERE device_id=? GROUP BY status", (device,))}
@@ -147,7 +153,7 @@ def issue_statement(db, device, now=None):
                                head_hash=bytes.fromhex(a["hash"]), km_a_mm=a["dist_mm"], km_b_mm=a["dist_b_mm"],
                                issued_time=int(now), rollback_count=n.get("ROLLBACK", 0),
                                fork_count=n.get("FORK", 0), latest_incident_time=int(last or 0),
-                               key_id=cr.regkey_id(pub)))
+                               key_id=cr.regkey_id(pub), enroll_method=enroll_method))
     return S + cr.sign_statement(sk, S)
 
 
@@ -195,15 +201,27 @@ def store_hashes(db, device, recs):
 
 # ---------------------------------------------------------------- enroll
 
-def enroll(db, data, vin=None, replace=False, now=None):
+def enroll(db, data, vin=None, replace=False, now=None, vin_hash=None):
     now = time.time() if now is None else now
     recs, warnings, key = cc.verify_export(data, None)  # GENESIS names the key: trust on first enroll
     g = recs[0]
     if g["version"] < 2:
         raise SystemExit("format v1 chains carry no device identity and cannot be enrolled")
     dev = g["device_id"].hex()
+    if vin is not None and vin_hash is not None:
+        raise SystemExit("give either --vin or --vin-hash, not both")
     if vin is not None and cc.device_id_for(vin) != g["device_id"]:
         raise SystemExit(f"device ID {dev} is not the ID of VIN {vin!r}")
+    # The hash is always read from GENESIS; --vin-hash is the operator's assertion
+    # of what it must be, and enrolment is refused if the two disagree.
+    if vin_hash is not None:
+        try:
+            asserted = bytes.fromhex(vin_hash)
+        except ValueError:
+            raise SystemExit(f"--vin-hash is not hex: {vin_hash!r}")
+        if asserted != g["device_id"]:
+            raise SystemExit(f"--vin-hash {vin_hash} does not match this chain's device ID {dev}")
+    method = "vin" if vin is not None else "vin_hash"
     row = db.execute("SELECT * FROM devices WHERE device_id=?", (dev,)).fetchone()
     if row is not None and row["pubkey"] == key.hex():
         return {"status": "ALREADY_ENROLLED", "device_id": dev}
@@ -217,8 +235,8 @@ def enroll(db, data, vin=None, replace=False, now=None):
         db.execute("DELETE FROM records WHERE device_id=?", (dev,))
         db.execute("DELETE FROM anchor WHERE device_id=?", (dev,))
         db.execute("DELETE FROM devices WHERE device_id=?", (dev,))
-    db.execute("INSERT INTO devices (device_id, pubkey, vin, enrolled_at, last_upload) VALUES (?,?,?,?,?)",
-               (dev, key.hex(), vin, now, now))
+    db.execute("INSERT INTO devices (device_id, pubkey, vin, enrolled_at, last_upload, method) VALUES (?,?,?,?,?,?)",
+               (dev, key.hex(), vin, now, now, method))
     store_hashes(db, dev, recs)
     set_anchor(db, dev, recs[-1], now)
     db.execute("COMMIT")
@@ -443,7 +461,11 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("enroll")
     e.add_argument("chain")
-    e.add_argument("--vin")
+    eg = e.add_mutually_exclusive_group()
+    eg.add_argument("--vin", help="VIN to check against the chain's device ID (records method=vin)")
+    eg.add_argument("--vin-hash", dest="vin_hash",
+                    help="expected device ID hex, cross-checked against GENESIS; enrol without the VIN "
+                         "(records method=vin_hash; the statement and certificate say VIN not presented)")
     e.add_argument("--replace", action="store_true", help="operator action: replace an enrolled key (logged)")
     s = sub.add_parser("serve")
     s.add_argument("--host", default="0.0.0.0")
@@ -494,7 +516,7 @@ def main():
         return 0
     if a.cmd == "enroll":
         with open(a.chain, "rb") as f:
-            res = enroll(db, f.read(), a.vin, a.replace)
+            res = enroll(db, f.read(), a.vin, a.replace, vin_hash=a.vin_hash)
         print(json.dumps(res))
         return 0 if res["status"] in ("ENROLLED", "ALREADY_ENROLLED", "KEY_REPLACED") else 1
     if a.cmd == "check":
