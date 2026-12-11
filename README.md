@@ -28,16 +28,26 @@ already seen.
                (Ed25519, hash chain),   link and rule; anchors the    and a certificate:
                refuses writes and       latest record; flags          VERIFIED, ROLLBACK,
                signs each refusal       ROLLBACK, FORK, UNKNOWN_KEY   FORK, UNKNOWN KEY or
-  odo-uplink   sends new records  ───▶  acknowledges ──────────┐      TAMPERED, with what
-               every interval           (car signs ANCHORED) ◀─┘      was and wasn't checked
+  odo-uplink   sends new records  ───▶  signs a RECEIPT ─────────┐      TAMPERED, with what
+               every interval           (Ed25519, registry key)  │      was and wasn't checked
+               stores receipt in    ◀──────────────────────────┘
+               <chain>.receipts; car signs ANCHORED committing to it
 ```
 
 1. **The car signs.** Every record (checkpoint, boot, power loss, blocker, tamper
    attempt...) is 192 bytes, signed with the device key and linked to the one
    before it by its BLAKE2b hash. See [`docs/FORMAT.md`](docs/FORMAT.md).
-2. **The registry anchors.** It enrolls the car's key once, then accepts only
-   histories that continue from the last record it anchored. An older copy is
-   `ROLLBACK`; a different continuation is `FORK`. See
+2. **The registry anchors and signs a receipt.** It enrolls the car's key once, then
+   accepts only histories that continue from the last record it anchored. An older
+   copy is `ROLLBACK`; a different continuation is `FORK`. For each anchor it signs
+   a receipt (device, `seq`, head hash, distances, receive time) with its own
+   Ed25519 key. The notary checks that receipt against the registry key pinned on
+   the car, keeps it in a sidecar, and signs an `ANCHORED` record carrying a
+   commitment to it, so the anchor is in the chain and cannot be fabricated by the
+   car alone. A buyer checks the receipts against the registry's public key
+   (`--registry-pub`) and can add a fresh signed head statement (`--statement`).
+   The key pinned in this repo, `examples/registry.pub`, has fingerprint
+   `e78a:1a27:608c:3761:2214:3ff2:1f75:704d`. See
    [`docs/ANCHORING.md`](docs/ANCHORING.md).
 3. **The buyer verifies.** `tools/cp-certificate.py` turns the export and the
    registry's state into a one-page certificate. `tools/cp-verify.py` repeats every
@@ -88,6 +98,9 @@ the MPU-6050. Milestones and exit tests: [`docs/MILESTONES.md`](docs/MILESTONES.
 | **Both feeds cut** | An IMU motion classifier: P(moving) ≥ 0.9 with both feeds silent for 5 s signs `BLOCKER_SUSPECT` | Cutting both wires while the car is driven | The distance (unmeasurable, and the certificate says so). The IMU senses vibration, not steady motion |
 | **Offline chain edit** | Ed25519 signature on every record and a hash link to the previous one | Changing, removing, inserting or reordering any record; the verifier names the first bad seq | Nothing more: it does not show the copy is the latest (next row) |
 | **Card-image restore** (copy the card, drive, put the copy back) | The registry anchors the latest record it has seen and refuses anything behind it (`ROLLBACK`) or diverging from it (`FORK`) | Any restore that the car later reports | A restore between two reports is invisible until the next report. A car that never reports again is only `STALE`. The Pi 5 has no hardware monotonic counter to catch it offline |
+| **A fabricated `ANCHORED` record** (the car claims an anchor the registry never gave) | Each `ANCHORED` commits to a registry-signed receipt; the verifier needs the receipt in the sidecar, valid under the pinned registry key and matching the chain's record. The notary signs `RECEIPT_REJECTED` for any receipt it refuses | An invented, swapped or altered anchor; one with no receipt after receipts began is flagged | An anchor made before receipts existed is only `unsigned`. A buyer who does not pin the right registry key checks nothing |
+| **Replaying an old head statement** (show a stale "all clear") | The statement is signed with an issue time; `--max-age` (default 24 h) makes an older one `STALE STATEMENT`, a future one `CLOCK SKEW` (`--future-tolerance`, default 5 min) | A statement older than the window | Anything inside the window: fetch a fresh statement at the time of sale |
+| **Re-enrolling the car under a new key** (wipe the registry's history by enrolling anew) | The registry refuses a different key for an enrolled device (`UNKNOWN_KEY`) and logs it; the head statement carries `rollback_count`, `fork_count` and the latest incident time, which includes refused re-enrollments. An operator's `--replace` is logged | A re-enrollment attempt leaves a trace the buyer can read | A registry operator who replaces the key and its log. Trust on first enroll stays |
 | **Sampler or notary disturbed** | Sampler heartbeat; a stale heartbeat or a restart is signed as `GAP`/`RESUME`; counters going backwards as `COUNTER_RESET`; a boot without shutdown as `POWERLOSS` | The history shows every interruption | Distance driven while nothing was counting |
 | **Key theft** | Out of scope on a Pi. Production keeps the key in an HSM, SHE or TPM. Here it is a file readable only by `cpnotary` | Ordinary users (EACCES above) | Root, or anyone with the card in a reader. With the key, readings after the last anchor can be forged; the anchored history cannot |
 | **Swapping the wheel, both sensors or the calibration** | Calibration changes are signed (`CONFIG`) | Changes made through the notary | Physical swaps: the chain proves what was counted, not what the wheel did |
@@ -120,7 +133,8 @@ other. The registry's receive time appears in `ANCHORED` records.
 - The IMU senses vibration, not steady motion: it can tell the car is being driven,
   not how far.
 - The registry is a stand-in written for this project, on a laptop, with trust on
-  first enroll. A real register's enrollment and transport security are its own.
+  first enroll. A real register's enrollment and transport security are its own. The registry's
+  signing key is a file on that laptop; the car pins only its public half.
 
 ## Architecture and QNX features
 

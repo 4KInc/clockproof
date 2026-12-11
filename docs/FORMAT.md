@@ -59,13 +59,14 @@ binds the device ID to the key. The registry enrolls that pair
 | 7 | `TAMPER_ATTEMPT` | v1 | client pid | v2: `uid` (bits 0–31), write path (bits 32–47: 1 open-for-write, 2 write, 3 chmod, 4 unlink, 5 rename, 6 devctl), **errno returned to the client** (bits 48–63, QNX numbering). v1: uid and path only |
 | 8 | `BLOCKER_SUSPECT` | v1 | source (1 = AB, 2 = IMU) | source 1: mm driven by B since A's last tick. Source 2: 0 (both feeds silent, distance not measurable) |
 | 9 | `SENSOR_MISMATCH` | v1 | v2: A/B ratio in ppm of the window that opened the episode: A **ahead** of B beyond the model's band (extra pulses on A, or B failing). v1: mismatch in 0.1 % units | 0 |
-| 10 | `CONFIG` | v1 | 0 | new `um_per_tick` |
+| 10 | `CONFIG` | v1 | sub-kind: 0 = calibration, 1 = pinned registry key (v2) | sub-kind 0: new `um_per_tick`. Sub-kind 1: the first 8 bytes of the registry `key_id` (see Receipts below), read as a little-endian integer; written at boot and again whenever the pinned key changes |
 | 11 | `BOOT` | v1 | 0 | `seq` of the previous SHUTDOWN |
 | 12 | `BLOCKER_CLEAR` | v1 | source | source 1: mm B drove that A did not count, from A's last tick to the end of the episode. Source 2: 0 |
 | 13 | `ANCHORED` | v2 | registry receive time, Unix seconds **as reported by the registry** | `seq` the registry acknowledged |
 | 14 | `COUNTER_RESET` | v2 | channels that went backwards (bit 0 A, bit 1 B) | pid of the sampler now running. The odometer keeps its value; the notary counts on from the new, lower counters. Ticks in the one reading interval where the reset happened are not credited |
 | 15 | `SCALED_FEED` | v2 | A/B ratio in ppm over the window | window = the consecutive low ratio windows that opened the episode. Bits 0–31: its length in mm of B. Bits 32–63: mm of it A did not count |
 | 16 | `SCALED_FEED_CLEAR` | v2 | A/B ratio in ppm over the whole episode | mm driven (by B) and not counted by A during the episode. If A stops completely during an episode, the episode is closed there and a `BLOCKER_SUSPECT` opens, so no distance is counted twice |
+| 18 | `RECEIPT_REJECTED` | v2 | reason (1 bad signature, 2 `key_id` is not the pinned key or the key is unverifiable, 3 wrong `device_id`, 4 `seq`, `head_hash` or km mismatch, 5 bad size, 6 receipt required but absent). **0 marks a summary** | the `anchored_seq` the rejected receipt named. In a summary (`aux` 0): the number of rejections suppressed by the rate limit |
 
 `SENSOR_MISMATCH` keeps its v1 meaning for A counting **more** than B. A
 counting **less** than B is `SCALED_FEED` (A still moving) or
@@ -76,7 +77,28 @@ in `include/cp_notary.h`; the ratio thresholds come from `include/cp_ratio.h`.
 - bit 0 `FLAG_BLOCKER_ACTIVE`: a BLOCKER_SUSPECT episode is open.
 - bit 1 `FLAG_NO_IMU`: the IMU was not available.
 - bit 2 `FLAG_SCALED_ACTIVE` (v2): a SCALED_FEED episode is open.
+- bit 3 `FLAG_RECEIPT` (`0x0008`, v2): this `ANCHORED` carries a registry receipt
+  commitment (see below). Only valid on `ANCHORED`.
 - other bits must be zero.
+
+**A flagged `ANCHORED`** reuses fields that mean something else elsewhere:
+
+| Field | Meaning on `ANCHORED` with `FLAG_RECEIPT` |
+|---|---|
+| `ticks_a`, `ticks_b` (bytes 32-47) | the 16-byte **receipt commitment**, copied verbatim as raw bytes. **Not integers**: do not read them as counters. The notary does not use them as sampler counts, and the monotonic-ticks chain rule does not apply to them |
+| `dist_mm`, `dist_b_mm` | the notary's own current odometer when the record was made (not the anchored record's distance; that is in the receipt) |
+| `aux` | `recv_time`, the registry's receive time (Unix seconds) |
+| `aux2` | `anchored_seq` |
+
+An unflagged `ANCHORED` (earlier chains, or an anchor without a receipt) keeps
+`ticks_a`/`ticks_b` as ordinary counters.
+
+**`RECEIPT_REJECTED`** is signed when the notary refuses a receipt it was handed.
+It has its **own** rate limit (default 5 signed per second) and its own
+suppressed count, separate from `TAMPER_ATTEMPT`'s. Rejections over the limit are
+counted, and after a delay (default 10 s) written as one `RECEIPT_REJECTED` with
+`aux` 0 and `aux2` = the number suppressed. A rejected receipt is never stored and
+no `ANCHORED` is written for it.
 
 ## Chain rules (what the verifier checks)
 
@@ -104,6 +126,107 @@ A failure is reported with the `seq` (index) of the first bad record.
 **What the chain alone cannot show:** that it is the *latest* chain. A copy of
 an older, valid chain (for example a restored card image) passes every rule
 above. That is what the registry's anchors are for (see the README).
+
+## Registry receipts and head statements (v2)
+
+The registry signs a **receipt** for each anchor it accepts. The car verifies it
+against the pinned registry public key, stores it in a sidecar file, and writes an
+`ANCHORED` record whose `ticks_a`/`ticks_b` carry the receipt's commitment. A buyer
+with the registry's public key can then check that every anchor in the chain was
+really issued by the registry. Python: `tools/cpreceipt.py`; C: `include/cp_receipt.h`,
+`src/cp_receipt.c`. The two are byte-identical (`tools/test_receipt.py`).
+
+### Domain separation
+
+Every hash and signature below is prefixed with a NUL-terminated context string
+(the trailing NUL is part of the prefix). This is a prefix on the data, not BLAKE2b
+personalization.
+
+| Use | Prefix |
+|---|---|
+| receipt | `clockproof-receipt-v1\0` |
+| head statement | `clockproof-headstmt-v1\0` |
+| registry key ID | `clockproof-regkey\0` |
+
+- `commitment = BLAKE2b(receipt-prefix || R)`, first 16 bytes.
+- `key_id = BLAKE2b(regkey-prefix || registry_pubkey)`, first 16 bytes.
+- receipt signature = Ed25519 over `receipt-prefix || R`.
+- statement signature = Ed25519 over `statement-prefix || S`.
+
+### Receipt `R` (104 bytes)
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 4 | `magic` `CPRC` |
+| 4 | 1 | `version` `1` |
+| 5 | 1 | `status`: 1 OK, 2 ROLLBACK, 3 FORK |
+| 6 | 2 | reserved, zero |
+| 8 | 8 | `anchored_seq` |
+| 16 | 8 | `recv_time`, Unix seconds, registry clock |
+| 24 | 8 | `km_a_mm`, `dist_mm` of the anchored record |
+| 32 | 8 | `km_b_mm`, `dist_b_mm` of the anchored record |
+| 40 | 16 | `device_id` |
+| 56 | 32 | `head_hash`: BLAKE2b-256 of the anchored record's body (the chain's `hash`) |
+| 88 | 16 | `key_id` of the signing registry key |
+
+### Receipts sidecar (`<chain>.receipts`)
+
+Entries back to back, 200 bytes each: `R` (104) || `sig` (64) || registry public
+key (32). A file whose size is not a multiple of 200 is rejected as malformed.
+
+### Head statement `S` (120 bytes)
+
+The registry's signed claim about the latest head it holds and the device's
+incident history. A statement file is `S` (120) || `sig` (64) = 184 bytes.
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 4 | `magic` `CPHS` |
+| 4 | 1 | `version` `1` |
+| 5 | 3 | reserved, zero |
+| 8 | 16 | `device_id` |
+| 24 | 8 | `anchored_seq` |
+| 32 | 32 | `head_hash` |
+| 64 | 8 | `km_a_mm` |
+| 72 | 8 | `km_b_mm` |
+| 80 | 8 | `issued_time`, Unix seconds, registry clock |
+| 88 | 4 | `rollback_count`: ROLLBACK decisions logged for this device |
+| 92 | 4 | `fork_count`: FORK decisions logged |
+| 96 | 8 | `latest_incident_time`: time of the latest ROLLBACK, FORK or refused re-enrollment (0 if none) |
+| 104 | 16 | `key_id` |
+
+### Verifier verdicts
+
+Inputs to `cp-verify.py` and `cp-certificate.py`: `--registry-pub PATH` (the
+pinned registry key), `--receipts PATH` (default `<chain>.receipts`),
+`--statement PATH`, `--max-age` (default `24h`), `--future-tolerance` (default `5m`).
+
+Per flagged `ANCHORED`: the receipt is found by its commitment, then checked.
+
+| Verdict | Meaning |
+|---|---|
+| `VERIFIED` | signature valid under the pinned key, `key_id` matches, `anchored_seq`, `head_hash`, km and `device_id` match the chain |
+| `not verified (no registry key)` | no `--registry-pub` was given |
+| `missing receipt` | no sidecar entry has this commitment |
+| `wrong key` | signature invalid under the pinned key, or `key_id` is not that key's |
+| `field mismatch` | receipt is signed but does not match the chain's record (or is malformed) |
+| `receipt hash mismatch` | no entry matches the commitment, but one names the same `anchored_seq`: its bytes differ from what the car committed to |
+| `swapped receipt` | valid receipt for a different `anchored_seq` than the record names |
+| `anchor, no receipt (unsigned)` | an unflagged `ANCHORED`, before any receipt was seen |
+| `anchor without receipt after receipts began` | an unflagged `ANCHORED` after a flagged one: a downgrade |
+| `duplicate receipt (harmless)` | the sidecar holds an extra copy of a receipt |
+| `orphan receipt (harmless)` | a sidecar receipt no `ANCHORED` refers to |
+
+Head statement (with `--statement`):
+
+| Verdict | Meaning |
+|---|---|
+| `OK` | signed by the pinned key, and the chain contains the statement's head record |
+| `ROLLBACK` | the chain presented ends before the statement's head (lower `seq` or odometer) |
+| `FORK` | the chain has no record, or a different one, at the statement's `seq` |
+| `STALE STATEMENT` | `now - issued_time` is over `--max-age`; fetch a fresh one |
+| `CLOCK SKEW` | `issued_time` is more than `--future-tolerance` in the future |
+| `wrong key`, `wrong device`, `not verified (no registry key)` | bad signature or `key_id`, a statement for another device, or no `--registry-pub` |
 
 ## Chain file on the Pi: `/data/cp/chain.log`
 
