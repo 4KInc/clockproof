@@ -77,6 +77,7 @@ static uint8_t registry_pub[32];
 static int registry_pinned;
 static const char *sidecar_dir = "/data/cp";
 _Static_assert(ODO_RECEIPT_LEN == CP_RECEIPT_ENTRY_SIZE, "devctl receipt size must match the receipt entry");
+_Static_assert(CP_SIDECAR_ENTRY == CP_RECEIPT_ENTRY_SIZE, "sidecar entry size must match the receipt entry");
 _Static_assert(sizeof(struct odo_anchor) >= ODO_RECEIPT_LEN, "odo_anchor carries the receipt");
 
 static void log_event(uint64_t before)
@@ -435,7 +436,12 @@ static int load_registry_pub(const char *dir)
     }
     struct stat sb;
     uint8_t buf[33];
-    ssize_t n = fstat(fd, &sb) == 0 ? read(fd, buf, sizeof buf) : -1;
+    if (fstat(fd, &sb) != 0) {
+        fprintf(stderr, "odo-notary: %s: fstat: %s: refusing to start\n", p, strerror(errno));
+        close(fd);
+        return -1;
+    }
+    ssize_t n = read(fd, buf, sizeof buf);
     close(fd);
     if (sb.st_uid != 0 || (sb.st_mode & 0222) || n != (ssize_t)sizeof registry_pub) {
         fprintf(stderr, "odo-notary: %s must be exactly 32 bytes, root-owned, read-only: refusing to start\n", p);
