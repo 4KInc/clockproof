@@ -66,7 +66,7 @@ binds the device ID to the key. The registry enrolls that pair
 | 14 | `COUNTER_RESET` | v2 | channels that went backwards (bit 0 A, bit 1 B) | pid of the sampler now running. The odometer keeps its value; the notary counts on from the new, lower counters. Ticks in the one reading interval where the reset happened are not credited |
 | 15 | `SCALED_FEED` | v2 | A/B ratio in ppm over the window | window = the consecutive low ratio windows that opened the episode. Bits 0–31: its length in mm of B. Bits 32–63: mm of it A did not count |
 | 16 | `SCALED_FEED_CLEAR` | v2 | A/B ratio in ppm over the whole episode | mm driven (by B) and not counted by A during the episode. If A stops completely during an episode, the episode is closed there and a `BLOCKER_SUSPECT` opens, so no distance is counted twice |
-| 18 | `RECEIPT_REJECTED` | v2 | reason (1 bad signature, 2 `key_id` is not the pinned key or the key is unverifiable, 3 wrong `device_id`, 4 `seq`, `head_hash` or km mismatch, 5 bad size, 6 receipt required but absent). **0 marks a summary** | the `anchored_seq` the rejected receipt named. In a summary (`aux` 0): the number of rejections suppressed by the rate limit |
+| 18 | `RECEIPT_REJECTED` | v2 | reason (1 bad signature, 2 `key_id` is not the pinned key or the key is unverifiable, 3 wrong `device_id`, 4 the receipt does not unpack, or its `seq`, `recv_time`, `head_hash` or km do not match the anchored record, or `anchored_seq` does not advance past the last anchor, 5 bad size, 6 receipt required but absent). **0 marks a summary** | the `anchored_seq` the rejected receipt named. In a summary (`aux` 0): the number of rejections suppressed by the rate limit |
 
 `SENSOR_MISMATCH` keeps its v1 meaning for A counting **more** than B. A
 counting **less** than B is `SCALED_FEED` (A still moving) or
@@ -78,7 +78,8 @@ in `include/cp_notary.h`; the ratio thresholds come from `include/cp_ratio.h`.
 - bit 1 `FLAG_NO_IMU`: the IMU was not available.
 - bit 2 `FLAG_SCALED_ACTIVE` (v2): a SCALED_FEED episode is open.
 - bit 3 `FLAG_RECEIPT` (`0x0008`, v2): this `ANCHORED` carries a registry receipt
-  commitment (see below). Only valid on `ANCHORED`.
+  commitment (see below). Meaningful only on `ANCHORED` records; the verifier does not
+  reject the bit on other types.
 - other bits must be zero.
 
 **A flagged `ANCHORED`** reuses fields that mean something else elsewhere:
@@ -159,7 +160,7 @@ personalization.
 |---:|---:|---|
 | 0 | 4 | `magic` `CPRC` |
 | 4 | 1 | `version` `1` |
-| 5 | 1 | `status`: 1 OK, 2 ROLLBACK, 3 FORK |
+| 5 | 1 | `status`: 1 OK, 2 ROLLBACK, 3 FORK. The registry currently issues only 1, and the verifier does not act on 2 or 3: rollback and fork are detected from the chain and the head statement, so an implementer need not branch on this byte |
 | 6 | 2 | reserved, zero |
 | 8 | 8 | `anchored_seq` |
 | 16 | 8 | `recv_time`, Unix seconds, registry clock |
@@ -224,8 +225,8 @@ Head statement (with `--statement`):
 | `OK` | signed by the pinned key, and the chain contains the statement's head record |
 | `ROLLBACK` | the chain presented ends before the statement's head (lower `seq` or odometer) |
 | `FORK` | the chain has no record, or a different one, at the statement's `seq` |
-| `STALE STATEMENT` | `now - issued_time` is over `--max-age`; fetch a fresh one |
-| `CLOCK SKEW` | `issued_time` is more than `--future-tolerance` in the future |
+| `STALE STATEMENT` | applies only to an otherwise-`OK` statement: `now - issued_time` is over `--max-age`; fetch a fresh one. A stale statement that shows `ROLLBACK` or `FORK` reports that, the more serious finding, with the stale flag set |
+| `CLOCK SKEW` | applies only to an otherwise-`OK` statement: `issued_time` is more than `--future-tolerance` in the future |
 | `wrong key`, `wrong device`, `not verified (no registry key)` | bad signature or `key_id`, a statement for another device, or no `--registry-pub` |
 
 ## Chain file on the Pi: `/data/cp/chain.log`
