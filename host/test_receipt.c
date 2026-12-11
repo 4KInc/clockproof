@@ -42,6 +42,20 @@ static void fixed(const uint8_t kid[16], cp_receipt_t *r, cp_statement_t *s)
     s->latest_incident_time = 1790000050ull;
 }
 
+/* Statement signature from the committed Python vector (tools/test_receipt.py SIGS_HEX). */
+static const char SIGS_HEX[] =
+    "a08ba55b5ebd50479c2ecf57909d9fdfdcb9ffc3ab1f9147d776458fc2f2771b"
+    "835f04a79ce622eeb7738ca8c5e0ee581f9ffdd3040d41f82be7e668fd03ea06";
+
+static void unhex(const char *h, uint8_t *out, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        unsigned v;
+        sscanf(h + 2 * i, "%2x", &v);
+        out[i] = (uint8_t)v;
+    }
+}
+
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 
@@ -105,6 +119,15 @@ static int selftest(void)
         memcpy(m, R, sizeof m);
         m[b / 8] ^= (uint8_t)(1u << (b % 8));
         CHECK(cp_receipt_check_sig(m, sig, pk) != 0);
+    }
+    {   /* positive statement path: the Python-signed S must verify under the C context */
+        uint8_t ssig[64], bad[CP_STATEMENT_SIZE];
+        unhex(SIGS_HEX, ssig, 64);
+        CHECK(cp_statement_check_sig(S, ssig, pk) == 0);
+        CHECK(cp_receipt_check_sig(S, ssig, pk) != 0);
+        memcpy(bad, S, sizeof bad);
+        bad[50] ^= 1;
+        CHECK(cp_statement_check_sig(bad, ssig, pk) != 0);
     }
     R[0] = 'X';
     CHECK(cp_receipt_unpack(R, &r2) == -1);
