@@ -4,6 +4,7 @@
 #   sudo sh ~qnxuser/cp/cp-run.sh stop
 #   sudo sh ~qnxuser/cp/cp-run.sh status
 # Environment: UPLINK_INTERVAL (s, default 30); NOTARY_ARGS (extra odo-notary options, e.g. "-I none": no IMU).
+#   DEVICE_ID=<32-hex>: resume the chain by device-ID hash (VIN unavailable); notary starts with -D, not -V.
 #   CP_SECPOL=1: D6 experiment only, do not use: pushes policy/clockproof.pol and starts the sampler
 #   typed, but with the policy in force the notary cannot attach /dev/odo (results/d6-secpol.txt).
 #   A reboot clears the policy. Without CP_SECPOL=1 nothing here touches security policy.
@@ -33,6 +34,9 @@ case "${1:-}" in
 start)
     reg=${2:?registry host}
     vin=${3:-CLOCKPROOF-DEMO-0001}
+    # DEVICE_ID set: resume an existing chain by its device-ID hash (VIN unavailable),
+    # with -D instead of -V. odo-notary refuses -V and -D together.
+    if [ -n "${DEVICE_ID:-}" ]; then idarg="-D $DEVICE_ID"; else idarg="-V $vin"; fi
     mkdir -p "$LOG"
     if [ "${CP_SECPOL:-0}" = 1 ]; then secpol_on || exit 1; fi
     for p in odo-sampler odo-notary odo-uplink odo-ticks odo-ctl; do
@@ -42,7 +46,7 @@ start)
     running odo-sampler || nohup $TS "$BIN/odo-sampler" </dev/null >>"$LOG/cp-sampler.log" 2>&1 &
     sleep 1
     [ -s /data/cp/key ] && key= || key=-K
-    running odo-notary || nohup "$BIN/odo-notary" -V "$vin" $key ${NOTARY_ARGS:-} </dev/null >>"$LOG/cp-notary.log" 2>&1 &
+    running odo-notary || nohup "$BIN/odo-notary" $idarg $key ${NOTARY_ARGS:-} </dev/null >>"$LOG/cp-notary.log" 2>&1 &
     sleep 2
     running odo-uplink || nohup on -u cpuplink "$BIN/odo-uplink" -H "$reg" -i "$UPLINK_INTERVAL" </dev/null >>"$LOG/cp-uplink.log" 2>&1 &
     sleep 1
