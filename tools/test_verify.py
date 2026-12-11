@@ -273,8 +273,8 @@ class VerifyTests(unittest.TestCase):
         recs, warn, _ = cc.verify_export(data, pk)
         self.assertEqual(warn, [])
         names = {r["name"] for r in recs}
-        # every record type appears (RECEIPT_REJECTED is emitted by the notary only once receipts land)
-        self.assertEqual(names, set(cc.TYPES.values()) - {"RECEIPT_REJECTED"})
+        # every record type appears
+        self.assertEqual(names, set(cc.TYPES.values()))
         self.assertEqual(recs[0]["device_id"], cc.device_id_for("CLOCKPROOF-DEMO-0001"))
         tamper = next(r for r in recs if r["name"] == "TAMPER_ATTEMPT")
         self.assertIn("EPERM", cc.describe(tamper))  # the demo stores errno 1; QNX names it EPERM

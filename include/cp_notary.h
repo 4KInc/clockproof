@@ -17,6 +17,7 @@
 #ifndef CP_NOTARY_H
 #define CP_NOTARY_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "cp_chain.h"
@@ -37,6 +38,9 @@ typedef struct {
     uint32_t tamper_per_s;    /* TAMPER_ATTEMPT records per second at most, default 5 */
     uint64_t tamper_summary_ns; /* max latency before suppressed attempts flush to a TAMPER_SUMMARY, default 10 s */
     const cp_ratio_model_t *model; /* default &cp_ratio_model */
+    const uint8_t *registry_pub;   /* pinned registry key (32 bytes), NULL = receipts not required */
+    const char *sidecar_dir;       /* where verified receipts are kept, NULL = none */
+    uint32_t rej_per_s;            /* RECEIPT_REJECTED records per second at most, default 5 */
 } cp_notary_cfg_t;
 
 void cp_notary_cfg_default(cp_notary_cfg_t *cfg);
@@ -104,6 +108,18 @@ typedef struct {
     uint32_t tamper_sum_pending;    /* suppressed attempts not yet written to a TAMPER_SUMMARY */
     uint64_t tamper_sum_first, tamper_sum_last; /* mono_ns of the first/last pending suppressed attempt */
 
+    /* receipts: own rate limit and suppressed count, independent of tamper's */
+    uint64_t rej_window_ns;
+    uint32_t rej_in_window, rej_suppressed;
+    uint32_t rej_signed;            /* RECEIPT_REJECTED (non-summary) records signed since start */
+    uint32_t rej_sum_pending;       /* suppressed rejections not yet written to a summary */
+    uint64_t rej_sum_first;         /* mono_ns of the first pending suppressed rejection */
+    uint8_t  last_commit[16];       /* commitment of the newest ANCHORED if it was receipt-flagged */
+    int      last_commit_valid;
+    int      reg_fp_valid;          /* a registry-key CONFIG exists in the chain */
+    uint64_t reg_fp;                /* its fingerprint (first 8 bytes of key_id, little-endian) */
+    uint64_t real_a, real_b;        /* ticks of the newest record that is not a receipt-flagged ANCHORED */
+
     /* counts for status */
     uint64_t events;
     uint16_t last_event;
@@ -129,8 +145,23 @@ int cp_notary_step(cp_notary_t *n, uint64_t now, const cp_obs_t *obs);
 int cp_notary_tamper(cp_notary_t *n, uint64_t now, uint32_t pid, uint32_t uid, uint16_t path, uint16_t err);
 
 /* The registry acknowledged up to `seq`; recv_time as it reported it.
- * CP_ERR_ARG if seq is not an earlier record or does not advance. */
-int cp_notary_anchored(cp_notary_t *n, uint64_t now, uint64_t seq, uint32_t recv_time);
+ * `entry`/`len`: the registry's receipt as stored in the sidecar, R(104) || sig(64) ||
+ * pubkey(32) = 200 bytes.
+ *   entry NULL/0, no key pinned   legacy unflagged ANCHORED from seq/recv_time
+ *   entry NULL/0, key pinned      rejected (reason 6)
+ *   entry present                 verified against cfg.registry_pub; on success it is
+ *                                 appended to the sidecar (fsync) and THEN an ANCHORED
+ *                                 flagged CP_FLAG_RECEIPT is signed whose ticks_a/ticks_b
+ *                                 hold the receipt commitment verbatim
+ * A rejected receipt signs a rate-limited RECEIPT_REJECTED{aux=reason 1..6, aux2=seq}
+ * (reasons: 1 bad sig, 2 wrong key, 3 wrong device, 4 seq/head/km mismatch or not
+ * advancing, 5 bad size, 6 receipt required) and returns CP_ERR_ARG. Re-delivering
+ * the receipt of the newest flagged ANCHORED is a no-op returning CP_OK.
+ * Legacy path: CP_ERR_ARG (nothing signed) if seq is not an earlier record or does
+ * not advance. Suppressed rejections are counted apart from tamper's and flushed as
+ * RECEIPT_REJECTED{aux=0 (summary), aux2=count}. */
+int cp_notary_anchored(cp_notary_t *n, uint64_t now, uint64_t seq, uint32_t recv_time,
+                       const uint8_t *entry, size_t len);
 
 /* Force a checkpoint (devctl). */
 int cp_notary_checkpoint(cp_notary_t *n, uint64_t now);

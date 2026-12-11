@@ -6,7 +6,7 @@ CFLAGS  ?= -O2 -g
 CFLAGS  += -std=c11 -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Wall -Wextra -Werror \
            -Iinclude -Ithird_party/monocypher
 MONO    := third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
-CORE    := src/cp_record.c src/cp_chain.c src/cp_receipt.c
+CORE    := src/cp_record.c src/cp_chain.c src/cp_receipt.c src/cp_sidecar.c
 NOTARY  := src/cp_notary.c src/cp_ratio.c
 PY      ?= .venv/bin/python
 

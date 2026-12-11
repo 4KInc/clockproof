@@ -238,6 +238,8 @@ def describe(r):
     if n == "GENESIS":
         return f"calibration {a2} um/tick"
     if n == "CONFIG":
+        if a == 1:
+            return f"registry key pinned, fingerprint {a2.to_bytes(8, 'little').hex()}"
         return f"calibration changed to {a2} um/tick"
     if n == "GAP":
         return f"{GAP_REASON.get(a, a)}" + (f", {a2 / 1e6:.1f} ms" if a2 else "")
@@ -268,6 +270,8 @@ def describe(r):
     if n == "ANCHORED":
         return f"registry acknowledged up to seq {a2} (registry time {a}, as reported)"
     if n == "RECEIPT_REJECTED":
+        if a == 0:
+            return f"{a2} further receipt rejection(s) suppressed by the rate limit; the count is signed"
         why = RECEIPT_REJECT_REASON.get(a, f"reason {a}")
         return f"registry receipt for seq {a2} refused: {why}"
     if n == "COUNTER_RESET":
