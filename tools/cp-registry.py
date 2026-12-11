@@ -12,6 +12,15 @@ its next upload.
     cp-registry.py [--db FILE] check chain.bin       # classify an export, change nothing
     cp-registry.py [--db FILE] status [--stale SECONDS] [--json]
     cp-registry.py [--db FILE] log [--device ID] [--json]
+    cp-registry.py [--db FILE] keygen [--out PATH] [--seed-file FILE]
+    cp-registry.py [--db FILE] issue-statement DEVICE_ID [-o FILE]
+    cp-registry.py [--db FILE] export-bundle DEVICE_ID OUT_PREFIX
+
+The registry signs with its own ed25519 key, <db-dir>/registry.key (32-byte seed,
+mode 0600, never committed; `serve` creates it on first use). Every OK upload
+returns a signed receipt; issue-statement signs the current head plus the device's
+incident history (ROLLBACK, FORK, refused re-enrollment). examples/registry.pub is
+the public half of a real keygen run; production deployments run their own keygen.
 
 Enrollment is trust on first enroll: the first chain presented for a device ID
 fixes that device's public key (and the chain presented becomes the first
@@ -43,6 +52,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cpchain as cc  # noqa: E402
+import cpreceipt as cr  # noqa: E402
 
 DEFAULT_DB = os.environ.get("CP_REGISTRY_DB", "registry.sqlite")
 DEFAULT_PORT = 47210
@@ -65,6 +75,9 @@ CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL NOT NULL, device_id TEXT,
     status TEXT NOT NULL, detail TEXT, first_seq INTEGER, head_seq INTEGER,
     head_km REAL, anchored_seq INTEGER);
+CREATE TABLE IF NOT EXISTS receipts (
+    device_id TEXT NOT NULL, seq INTEGER NOT NULL, entry BLOB NOT NULL,
+    PRIMARY KEY (device_id, seq));
 """
 
 
@@ -73,6 +86,79 @@ def open_db(path):
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
     return db
+
+
+# ---------------------------------------------------------------- registry key
+
+KEY_NAME = "registry.key"
+INCIDENTS = ("ROLLBACK", "FORK", "REENROLL_REFUSED")
+
+
+def keygen(path, seed=None):
+    """Load the ed25519 seed at path, or create it (0600) from seed / os.urandom. Returns a SigningKey."""
+    from nacl.signing import SigningKey
+    if not os.path.exists(path):
+        seed = os.urandom(32) if seed is None else seed
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(seed)
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) != 32:
+        raise SystemExit(f"{path} is not a 32-byte ed25519 seed")
+    return SigningKey(data)
+
+
+def db_dir(db):
+    for _, name, file in db.execute("PRAGMA database_list"):
+        if name == "main" and file:
+            return os.path.dirname(os.path.abspath(file))
+    raise SystemExit("registry key needs an on-disk database")
+
+
+def registry_key(db):
+    return keygen(os.path.join(db_dir(db), KEY_NAME))
+
+
+def build_receipt(db, sk, device, now):
+    """Sign a receipt for the device's current anchor, store it, return (entry, key_id, pub)."""
+    a = db.execute("SELECT * FROM anchor WHERE device_id=?", (device,)).fetchone()
+    pub = bytes(sk.verify_key)
+    R = cr.pack_receipt(dict(status=1, anchored_seq=a["seq"], recv_time=int(now), km_a_mm=a["dist_mm"],
+                             km_b_mm=a["dist_b_mm"], device_id=bytes.fromhex(device),
+                             head_hash=bytes.fromhex(a["hash"]), key_id=cr.regkey_id(pub)))
+    entry = R + cr.sign_receipt(sk, R) + pub
+    db.execute("INSERT OR REPLACE INTO receipts (device_id, seq, entry) VALUES (?,?,?)", (device, a["seq"], entry))
+    return entry, cr.regkey_id(pub), pub
+
+
+def issue_statement(db, device, now=None):
+    """Signed head statement S||sig (184 B): current anchor plus incident history from the decisions log."""
+    now = time.time() if now is None else now
+    a = db.execute("SELECT * FROM anchor WHERE device_id=?", (device,)).fetchone()
+    if a is None:
+        raise SystemExit(f"device {device} is not enrolled")
+    sk = registry_key(db)
+    pub = bytes(sk.verify_key)
+    n = {s: c for s, c in db.execute("SELECT status, COUNT(*) FROM decisions WHERE device_id=? GROUP BY status", (device,))}
+    last = db.execute("SELECT MAX(time) FROM decisions WHERE device_id=? AND status IN (?,?,?)",
+                      (device, *INCIDENTS)).fetchone()[0]
+    S = cr.pack_statement(dict(device_id=bytes.fromhex(device), anchored_seq=a["seq"],
+                               head_hash=bytes.fromhex(a["hash"]), km_a_mm=a["dist_mm"], km_b_mm=a["dist_b_mm"],
+                               issued_time=int(now), rollback_count=n.get("ROLLBACK", 0),
+                               fork_count=n.get("FORK", 0), latest_incident_time=int(last or 0),
+                               key_id=cr.regkey_id(pub)))
+    return S + cr.sign_statement(sk, S)
+
+
+def export_bundle(db, device, prefix, now=None):
+    statement = issue_statement(db, device, now)
+    entries = [r["entry"] for r in db.execute("SELECT entry FROM receipts WHERE device_id=? ORDER BY seq", (device,))]
+    with open(prefix + ".receipts", "wb") as f:
+        f.write(b"".join(entries))
+    with open(prefix + ".statement", "wb") as f:
+        f.write(statement)
+    return len(entries)
 
 
 def log_decision(db, now, device, res, first=None, head=None):
@@ -124,7 +210,7 @@ def enroll(db, data, vin=None, replace=False, now=None):
     if row is not None and not replace:
         res = {"status": "UNKNOWN_KEY", "detail": f"device already enrolled with key {cc.fingerprint(bytes.fromhex(row['pubkey']))}; "
                                                   f"this chain's key is {cc.fingerprint(key)}"}
-        log_decision(db, now, dev, res)
+        log_decision(db, now, dev, dict(res, status="REENROLL_REFUSED"))  # an incident on the device's record
         return res
     db.execute("BEGIN")
     if row is not None:
@@ -158,6 +244,9 @@ def classify(db, device, offered_key, raws, now=None, commit=True):
             if res["status"] in FLAGGING:
                 db.execute("UPDATE devices SET flag=?, flag_detail=?, flag_time=? WHERE device_id=?",
                            (res["status"], res.get("detail"), now, device))
+            if res["status"] == "OK":
+                entry, kid, pub = build_receipt(db, registry_key(db), device, now)
+                res.update(receipt=entry.hex(), key_id=kid.hex(), registry_pubkey=pub.hex())
             db.execute("COMMIT")
             log_decision(db, now, device, res, first, head)
         return res
@@ -311,6 +400,7 @@ def make_server(db_path, host, port):
     db = sqlite3.connect(db_path, isolation_level=None, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    registry_key(db)  # create on first serve; fingerprint is logged by serve()
     lock = threading.Lock()
 
     class LockedHandler(Handler):
@@ -367,12 +457,41 @@ def main():
     lg = sub.add_parser("log")
     lg.add_argument("--device")
     lg.add_argument("--json", action="store_true")
+    k = sub.add_parser("keygen", help="load or create the registry signing key; print its public key")
+    k.add_argument("--out", help="key file (default: registry.key beside the database)")
+    k.add_argument("--seed-file", help="32-byte seed to use instead of fresh randomness (tests only)")
+    i = sub.add_parser("issue-statement")
+    i.add_argument("device")
+    i.add_argument("-o", "--output")
+    x = sub.add_parser("export-bundle")
+    x.add_argument("device")
+    x.add_argument("prefix")
     a = ap.parse_args()
 
     if a.cmd == "serve":
         serve(a.db, a.host, a.port, a.stale)
         return 0
     db = open_db(a.db)
+    if a.cmd == "keygen":
+        seed = None
+        if a.seed_file:
+            with open(a.seed_file, "rb") as f:
+                seed = f.read()
+        pub = bytes(keygen(a.out or os.path.join(db_dir(db), KEY_NAME), seed).verify_key)
+        print(json.dumps({"pubkey": pub.hex(), "key_id": cr.regkey_id(pub).hex(), "fingerprint": cc.fingerprint(pub)}))
+        return 0
+    if a.cmd == "issue-statement":
+        out = issue_statement(db, a.device.lower())
+        if a.output:
+            with open(a.output, "wb") as f:
+                f.write(out)
+        else:
+            print(out.hex())
+        return 0
+    if a.cmd == "export-bundle":
+        n = export_bundle(db, a.device.lower(), a.prefix)
+        print(f"{n} receipts, statement written to {a.prefix}.receipts / {a.prefix}.statement")
+        return 0
     if a.cmd == "enroll":
         with open(a.chain, "rb") as f:
             res = enroll(db, f.read(), a.vin, a.replace)

@@ -72,3 +72,7 @@ A v2 chain names its own key in GENESIS, so this still checks every link and sig
 but it only proves the chain is self-consistent, not that the key belongs to a known
 device. The verifier says so in a warning. To trust the key, pass `chain.pub` (above) or
 enroll the chain in a registry.
+
+registry.pub: the registry's 32-byte raw ed25519 public key (public, safe to commit). Its secret
+lives only in the operator's registry data dir (registry.key, 0600, not in this repo). Production
+deployments run their own `cp-registry.py keygen` and publish their own key.

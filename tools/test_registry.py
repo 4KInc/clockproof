@@ -18,12 +18,17 @@ from nacl.signing import SigningKey
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cpchain as cc  # noqa: E402
+import cpreceipt as cr  # noqa: E402
 from test_verify import build  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("cpreg", os.path.join(HERE, "cp-registry.py"))
 reg = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reg)
 
+ROOT = os.path.dirname(HERE)
+TEST_SEED = open(os.path.join(HERE, "fixtures", "test-registry.seed"), "rb").read()
+REG_SK = SigningKey(TEST_SEED)
+REG_PUB = bytes(REG_SK.verify_key)
 SK = SigningKey(bytes(range(32)))
 OTHER = SigningKey(bytes(32))
 DEV = cc.device_id_for("TEST-VIN-1").hex()
@@ -48,6 +53,7 @@ class RegistryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.db = reg.open_db(os.path.join(self.tmp, "r.sqlite"))
+        reg.keygen(os.path.join(self.tmp, "registry.key"), TEST_SEED)
         sys.stdout = open(os.devnull, "w")  # decision log lines
 
     def tearDown(self):
@@ -76,7 +82,7 @@ class RegistryTests(unittest.TestCase):
         res = reg.enroll(self.db, build(drive(10), OTHER), replace=True, now=1003)
         self.assertEqual(res["status"], "KEY_REPLACED")
         log = [r["status"] for r in self.db.execute("SELECT status FROM decisions ORDER BY id")]
-        self.assertEqual(log, ["ENROLLED", "UNKNOWN_KEY", "KEY_REPLACED"])
+        self.assertEqual(log, ["ENROLLED", "REENROLL_REFUSED", "KEY_REPLACED"])
 
     def test_enroll_wrong_vin(self):
         with self.assertRaises(SystemExit):
@@ -188,6 +194,88 @@ class RegistryTests(unittest.TestCase):
         self.upload(build(drive(5)), first=0, now=3000)  # rollback
         log = [r["status"] for r in self.db.execute("SELECT status FROM decisions ORDER BY id")]
         self.assertEqual(log, ["ENROLLED", "OK", "ROLLBACK"])
+
+    # ---- signed receipts, statements, incidents
+
+    def split_stmt(self, blob):
+        self.assertEqual(len(blob), cr.STATEMENT_SIZE + 64)
+        S, sig = blob[:cr.STATEMENT_SIZE], blob[cr.STATEMENT_SIZE:]
+        self.assertTrue(cr.check_statement(REG_PUB, S, sig))
+        return cr.unpack_statement(S)
+
+    def test_ok_upload_returns_signed_receipt(self):
+        self.enroll(10)
+        res = self.upload(build(drive(20)), first=10)
+        self.assertEqual(res["status"], "OK")
+        entry = bytes.fromhex(res["receipt"])
+        self.assertEqual(len(entry), cr.RECEIPT_ENTRY_SIZE)
+        R, sig, pub = entry[:104], entry[104:168], entry[168:]
+        self.assertEqual(pub, REG_PUB)
+        self.assertEqual(res["registry_pubkey"], REG_PUB.hex())
+        self.assertEqual(res["key_id"], cr.regkey_id(REG_PUB).hex())
+        self.assertTrue(cr.check_receipt(pub, R, sig))
+        r = cr.unpack_receipt(R)
+        head = cc.parse(raws(build(drive(20)))[19])
+        self.assertEqual((r["status"], r["anchored_seq"], r["km_a_mm"], r["km_b_mm"], r["recv_time"]),
+                         (1, 19, head["dist_mm"], head["dist_b_mm"], 2000))
+        self.assertEqual((r["head_hash"], r["device_id"].hex()), (head["hash"], DEV))
+
+    def test_non_ok_has_no_receipt(self):
+        self.enroll(10)
+        self.upload(build(drive(20)), first=10)
+        res = self.upload(build(drive(5)), first=0, now=3000)
+        self.assertEqual(res["status"], "ROLLBACK")
+        self.assertNotIn("receipt", res)
+
+    def test_reenroll_different_key_is_refused_and_is_an_incident(self):
+        self.enroll(10)
+        self.assertEqual(reg.enroll(self.db, build(drive(10)), now=1500)["status"], "ALREADY_ENROLLED")
+        s = self.split_stmt(reg.issue_statement(self.db, DEV, now=1600))
+        self.assertEqual((s["rollback_count"], s["fork_count"], s["latest_incident_time"]), (0, 0, 0))
+        self.assertEqual(reg.enroll(self.db, build(drive(10), OTHER), now=1700)["status"], "UNKNOWN_KEY")
+        s = self.split_stmt(reg.issue_statement(self.db, DEV, now=1800))
+        self.assertEqual(s["latest_incident_time"], 1700)
+        self.assertEqual(s["issued_time"], 1800)
+
+    def test_statement_carries_incident_history(self):
+        self.enroll(10)
+        self.upload(build(drive(30)), first=10)
+        self.assertEqual(self.upload(build(drive(5)), first=0, now=3000)["status"], "ROLLBACK")
+        self.assertEqual(self.upload(build(drive(35)), first=30, now=4000)["status"], "OK")  # consistent again
+        s = self.split_stmt(reg.issue_statement(self.db, DEV, now=5000))
+        self.assertEqual((s["rollback_count"], s["fork_count"], s["latest_incident_time"]), (1, 0, 3000))
+        self.assertEqual(s["anchored_seq"], 34)
+
+    def test_export_bundle_roundtrips(self):
+        self.enroll(10)
+        self.upload(build(drive(20)), first=10, now=2000)
+        self.upload(build(drive(25)), first=20, now=3000)
+        prefix = os.path.join(self.tmp, "bundle")
+        self.assertEqual(reg.export_bundle(self.db, DEV, prefix, now=4000), 2)
+        data = open(prefix + ".receipts", "rb").read()
+        self.assertEqual(len(data), 2 * cr.RECEIPT_ENTRY_SIZE)
+        seqs = []
+        for i in range(0, len(data), cr.RECEIPT_ENTRY_SIZE):
+            e = data[i:i + cr.RECEIPT_ENTRY_SIZE]
+            self.assertTrue(cr.check_receipt(e[168:], e[:104], e[104:168]))
+            seqs.append(cr.unpack_receipt(e[:104])["anchored_seq"])
+        self.assertEqual(seqs, [19, 24])
+        s = self.split_stmt(open(prefix + ".statement", "rb").read())
+        self.assertEqual((s["anchored_seq"], s["issued_time"]), (24, 4000))
+
+    def test_keygen_is_deterministic_and_pub_is_valid(self):
+        a = reg.keygen(os.path.join(self.tmp, "a.key"), bytes(range(32)))
+        b = reg.keygen(os.path.join(self.tmp, "b.key"), bytes(range(32)))
+        self.assertEqual(cr.regkey_id(bytes(a.verify_key)), cr.regkey_id(bytes(b.verify_key)))
+        self.assertEqual(oct(os.stat(os.path.join(self.tmp, "a.key")).st_mode & 0o777), "0o600")
+        # load-or-create: an existing key is never overwritten
+        self.assertEqual(bytes(reg.keygen(os.path.join(self.tmp, "a.key"), bytes(32)).verify_key), bytes(a.verify_key))
+        pub = open(os.path.join(ROOT, "examples", "registry.pub"), "rb").read()
+        self.assertEqual(len(pub), 32)
+
+    def test_examples_pub_is_not_the_test_fixture(self):
+        pub = open(os.path.join(ROOT, "examples", "registry.pub"), "rb").read()
+        self.assertNotEqual(pub, REG_PUB)
 
     # ---- wire protocol
 
