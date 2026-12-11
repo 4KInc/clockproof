@@ -1,7 +1,7 @@
 # Clockproof
 
-**The EU has provisionally agreed that connected cars must report mileage. The
-registry trusts the car. Can you trust the car?**
+**The EU has provisionally agreed that connected cars would have to report their
+mileage. The registry trusts the car. Can you trust the car?**
 
 The EU roadworthiness package was provisionally agreed on 2 December 2026 and is
 still to be formally adopted. Under it, manufacturers of connected vehicles would
