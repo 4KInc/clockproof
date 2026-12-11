@@ -213,5 +213,44 @@ class M9(unittest.TestCase):
         self.assertEqual(self.episode(recs)["why"], "no SCALED_FEED")
 
 
+class M6(unittest.TestCase):
+    def setUp(self):
+        # A and B both tick at 20/s until 10 s; both feeds cut at 10.01 s -> both freeze at 200.
+        self.samples = (wheel(0, 10 * S, 20, 20)
+                        + wheel(10 * S + 10_000_000, 20 * S, 0, 0, a0=200, b0=200))
+        self.marks = [(10 * S + 20_000_000, "trial 1 open"), (16 * S, "trial 1 close"),
+                      (17 * S, "motoroff start"), (120 * S, "motoroff end")]
+
+    def test_both_feeds_fire(self):
+        # first sample at A=200 and at B=200 is 10 s; {2} signed at 15.1 s -> 5.1 s from both-silent
+        recs = [rec(5, "BLOCKER_SUSPECT", 15_100_000_000, a=200, b=200, aux=2)]
+        r = rig.m6_trials(recs, self.samples, self.marks, 1)[0]
+        self.assertTrue(r["ok"])
+        self.assertAlmostEqual(r["latency_s"], 5.1)
+        self.assertEqual(r["seq"], 5)
+
+    def test_single_feed_is_not_a_both_feeds_fire(self):
+        # a {1} (A-only) in the window must not count as the {2} both-feeds fire
+        one = [rec(5, "BLOCKER_SUSPECT", 13 * S, a=200, b=260, aux=1)]
+        self.assertEqual(rig.m6_trials(one, self.samples, self.marks, 1)[0]["why"], "no {2} fire")
+
+    def test_fire_during_motor_off_is_outside_the_trial(self):
+        # the trial window ends at the motor-off mark, so a later {2} is not a trial fire
+        late = [rec(7, "BLOCKER_SUSPECT", 100 * S, a=200, b=200, aux=2)]
+        self.assertEqual(rig.m6_trials(late, self.samples, self.marks, 1)[0]["why"], "no {2} fire")
+
+    def test_missing_open_mark(self):
+        res = rig.m6_trials([], self.samples, [], 1)
+        self.assertEqual(res[0]["why"], "no open mark")
+
+    def test_motor_off_clean_and_false_alarm(self):
+        clean = rig.m6_motoroff([], self.marks)
+        self.assertTrue(clean["ok"])
+        self.assertEqual(clean["fires"], [])
+        alarm = rig.m6_motoroff([rec(7, "BLOCKER_SUSPECT", 100 * S, aux=2)], self.marks)
+        self.assertFalse(alarm["ok"])
+        self.assertEqual(alarm["fires"], [7])
+
+
 if __name__ == "__main__":
     unittest.main()

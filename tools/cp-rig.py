@@ -8,6 +8,11 @@ the evidence from the Pi and writes a report with a PASS/FAIL per exit test.
     cp-rig.py m5 [--trials 10] [--normal-min 10]
                                    blocker switch, wheel spinning: latency per flip, then
                                    normal running with no false alarm
+    cp-rig.py m6 [--trials 10] [--hold 8] [--offmin 2]
+                                   both Hall toggles cut, motor on: fires BLOCKER_SUSPECT{2}
+                                   10/10 (coupling bumps are redone), then motor off with no
+                                   false alarm, and the sampler timing with the IMU thread on.
+                                   Needs the MPU-6050 wired (odo-imu probe clean)
     cp-rig.py m7 [--trials 10] [--registry IP]
                                    power pulls mid-spin: chain verifies, POWERLOSS each time,
                                    distance lost per pull
@@ -142,6 +147,49 @@ def m5_normal(recs, samples, marks):
     db = pts[-1][2] - pts[0][2] if pts else 0
     return {"secs": (t1 - t0) / 1e9, "alarms": [(x["seq"], x["name"]) for x in alarms],
             "ticks_a": da, "ticks_b": db, "ok": not alarms and db > 0}
+
+
+MOTION_ON_Q15 = round(0.9 * 32767)   # notary imu_on_q15 (cp_notary_cfg_default): P(moving) >= 0.9
+
+
+def m6_trials(recs, samples, marks, attempts):
+    """Per attempt: the first BLOCKER_SUSPECT{2} (aux 2 = A and B stopped, IMU moving) after
+    'trial N open', timed from the both-silent onset (the later of A's and B's last tick in the
+    trace). An attempt's window runs to the next attempt's open mark, else to the motor-off leg."""
+    out = []
+    opens = [next((t for t, l in marks if l == "trial %d open" % i), None) for i in range(1, attempts + 1)]
+    offstart = next((t for t, l in marks if l == "motoroff start"), None)
+    ends = [next((t for t in opens[i + 1:] if t is not None),
+                 offstart if offstart is not None else float("inf")) for i in range(attempts)]
+    for i, (t0, t1) in enumerate(zip(opens, ends), 1):
+        r = {"trial": i, "ok": False}
+        out.append(r)
+        if t0 is None:
+            r["why"] = "no open mark"
+            continue
+        sus = [x for x in recs if x["name"] == "BLOCKER_SUSPECT" and x["aux"] == 2 and t0 <= x["mono_ns"] < t1]
+        if not sus:
+            r["why"] = "no {2} fire"
+            continue
+        x = sus[0]
+        r["seq"] = x["seq"]
+        sa = first_at(samples, x["ticks_a"])
+        sb = next((s for s in samples if s[2] >= x["ticks_b"]), None)
+        if sa is None or sb is None:
+            r["why"] = "channel final count not in the trace"
+            continue
+        r["latency_s"] = (x["mono_ns"] - max(sa[0], sb[0])) / 1e9
+        r["ok"] = True
+    return out
+
+
+def m6_motoroff(recs, marks):
+    """No BLOCKER_SUSPECT{2} between the motor-off marks -> no false alarm."""
+    t0, t1 = window(marks, "motoroff start", "motoroff end")
+    if t0 is None or t1 is None:
+        return None
+    fires = [x for x in recs if x["name"] == "BLOCKER_SUSPECT" and x["aux"] == 2 and t0 <= x["mono_ns"] <= t1]
+    return {"secs": (t1 - t0) / 1e9, "fires": [x["seq"] for x in fires], "ok": not fires}
 
 
 def status_mm(s):
@@ -461,6 +509,154 @@ def m5(pi, a):
     return 0 if ok else 1
 
 
+# ---- M6 ---------------------------------------------------------------------------------
+
+def watch_hold(pi, secs, poll=0.4):
+    """Poll status while both feeds are held off: (fired, motion_low_water). Stops early on fire.
+    motion_q15 < 0 (a sampling dropout) is skipped, matching the notary rule."""
+    end = time.time() + secs
+    mlo = 32767
+    fired = False
+    while time.time() < end:
+        s = pi.status()
+        if s:
+            m = s.get("motion_q15", -1)
+            if m >= 0:
+                mlo = min(mlo, m)
+            if s.get("blocker") == 1:
+                fired = True
+                break
+        time.sleep(poll)
+    return fired, mlo
+
+
+def wait_clear(pi, secs, poll=0.4):
+    """After a feed resumes, wait for the blocker to clear before the next trial."""
+    end = time.time() + secs
+    while time.time() < end:
+        s = pi.status()
+        if s and s.get("blocker") == 0:
+            return True
+        time.sleep(poll)
+    return False
+
+
+def m6(pi, a):
+    rep = Report("m6")
+    s0 = pi.status()
+    if not s0:
+        sys.exit("no /dev/odo/status: start the stack with the IMU (cp-run.sh start)")
+    if s0.get("imu") != "ok":
+        sys.exit("IMU not ready (imu=%r): reseat/probe the MPU until `odo-imu probe` is clean, then rerun"
+                 % s0.get("imu"))
+    print("M6: wheel spinning, BOTH toggles ON, MPU clamped flush to the motor can.")
+    print("Checking the motor buzz reaches the IMU (want motion >= %d = P 0.9)..." % MOTION_ON_Q15)
+    base = []
+    for _ in range(6):
+        s = pi.status()
+        base.append(s.get("motion_q15", -1) if s else -1)
+        print("\r    motion %-6s " % base[-1], end="", flush=True)
+        time.sleep(1)
+    print()
+    if max(base) < MOTION_ON_Q15:
+        print("  WARNING: motion peaked at %d (< %d). Re-dial the MPU to its sweet spot first."
+              % (max(base), MOTION_ON_Q15))
+        if input("  continue anyway? [y/N] ").strip().lower() != "y":
+            sys.exit("re-mount the MPU, then rerun m6")
+    pi.trace_start()
+    good = 0
+    attempts = 0
+    live = []
+    maxa = a.trials * 3
+    while good < a.trials and attempts < maxa:
+        attempts += 1
+        n = attempts
+        ask("Trial %d (need %d good, have %d): flip BOTH toggles OFF - A and B both stop - wheel spinning"
+            % (n, a.trials, good))
+        pi.mark("trial %d open" % n)
+        fired, mlo = watch_hold(pi, a.hold)
+        ask("Flip BOTH toggles back ON")
+        pi.mark("trial %d close" % n)
+        bumped = (not fired) and (mlo < MOTION_ON_Q15)
+        live.append({"n": n, "fired": fired, "mlo": mlo, "bumped": bumped})
+        if fired:
+            good += 1
+            print("   -> fired (%d/%d good); motion low-water %d" % (good, a.trials, mlo))
+        elif bumped:
+            print("   -> motion dipped to %d (coupling bump): does NOT count, redo" % mlo)
+        else:
+            print("   -> NO FIRE with motion at %d: a real miss (counts against %d/%d)"
+                  % (mlo, good, a.trials))
+        wait_clear(pi, 8)
+        countdown(a.settle, "settling")
+    ask("Now turn the MOTOR OFF (wheel stops); leave both toggles ON. Ready for the %d-min no-false-alarm leg?"
+        % a.offmin)
+    pi.mark("motoroff start")
+    offmax = 0
+    end = time.time() + a.offmin * 60
+    while time.time() < end:
+        s = pi.status()
+        if s and s.get("motion_q15", -1) >= 0:
+            offmax = max(offmax, s["motion_q15"])
+        print("\r    motor off: %4d s left, max motion %d " % (int(end - time.time()), offmax), end="", flush=True)
+        time.sleep(2)
+    print()
+    pi.mark("motoroff end")
+    sT = pi.status() or {}
+    trace = pi.trace_stop()
+    data = pi.chain()
+    rep.save("trace.txt", trace)
+    rep.save("chain.bin", data)
+    recs, warns, _ = cpchain.verify_export(data)
+    samples, marks = parse_trace(trace.splitlines())
+    res = m6_trials(recs, samples, marks, attempts)
+    for r in res:
+        lv = next((x for x in live if x["n"] == r["trial"]), None)
+        if lv:
+            r["mlo"] = lv["mlo"]
+            r["bumped"] = lv["bumped"]
+
+    rep("M6 IMU both-feeds rule on the rig, %s; chain %d records, verifies"
+        % (time.strftime("%Y-%m-%d %H:%M:%S"), len(recs)))
+    rep("Fire = BLOCKER_SUSPECT{2} (A and B stopped, IMU moving). Latency = its time - the both-silent")
+    rep("onset (the later of A's and B's last tick in the trace), Pi clock. Bumped = coupling lost, redone.")
+    rep("%-6s %-8s %-11s %-11s %s" % ("trial", "seq", "latency s", "motion lo", "result"))
+    for r in res:
+        lat = "%.2f" % r["latency_s"] if "latency_s" in r else "-"
+        res_s = ("PASS (fired)" if r["ok"]
+                 else "bumped, redone" if r.get("bumped")
+                 else "FAIL: " + r.get("why", ""))
+        rep("%-6d %-8s %-11s %-11s %s" % (r["trial"], r.get("seq", "-"), lat, r.get("mlo", "-"), res_s))
+    fires = [r for r in res if r["ok"]]
+    if fires:
+        lats = [r["latency_s"] for r in fires]
+        rep("Fires: %d; latency %.2f-%.2f s (the rule's 5 s silence window plus detection granularity)."
+            % (len(fires), min(lats), max(lats)))
+
+    off = m6_motoroff(recs, marks)
+    if not off:
+        rep("Motor-off leg: no marks in the trace -> FAIL")
+    else:
+        rep("Motor-off no-false-alarm: %.0f s, max motion %d (< %d), {2} fires %s -> %s"
+            % (off["secs"], offmax, MOTION_ON_Q15, off["fires"] or "none",
+               "PASS" if off["ok"] else "FAIL"))
+
+    miss = sT.get("sampler_missed")
+    timing_ok = miss == 0
+    rep("Sampler with the IMU thread running: missed %s, late_max %s ns, gap_max %s ns -> %s"
+        % (miss, sT.get("sampler_late_max_ns"), sT.get("sampler_gap_max_ns"),
+           "PASS" if timing_ok else "FAIL"))
+
+    ok = len(fires) >= a.trials and off and off["ok"] and timing_ok
+    rep("M6: %d/%d {2} fires; motor-off %s; sampler %s -> %s"
+        % (len(fires), a.trials, "clean" if (off and off["ok"]) else "FALSE ALARM",
+           "missed 0" if timing_ok else "missed %s" % miss, "PASSED" if ok else "FAILED"))
+    for w in warns:
+        rep("note: " + w)
+    rep.close()
+    return 0 if ok else 1
+
+
 # ---- M7 ---------------------------------------------------------------------------------
 
 def watch_until_down(pi, poll_s):
@@ -652,6 +848,11 @@ def main(argv=None):
     p5.add_argument("--normal-min", type=int, default=10)
     p5.add_argument("--hold", type=int, default=5, help="seconds the switch stays open")
     p5.add_argument("--settle", type=int, default=5, help="seconds after closing before the next trial")
+    p6 = sub.add_parser("m6")
+    p6.add_argument("--trials", type=int, default=10, help="good {2} fires needed; coupling bumps are redone")
+    p6.add_argument("--hold", type=int, default=8, help="seconds to hold both feeds off (>= the 5 s rule window)")
+    p6.add_argument("--settle", type=int, default=3, help="seconds after re-closing before the next trial")
+    p6.add_argument("--offmin", type=int, default=2, help="minutes of motor-off, no-false-alarm")
     p7 = sub.add_parser("m7")
     p7.add_argument("--trials", type=int, default=10)
     p7.add_argument("--registry", default="192.168.2.1")
@@ -668,7 +869,7 @@ def main(argv=None):
     p9.add_argument("--normal-min", type=int, default=10, help="minutes of A=B with no false alarm")
     a = ap.parse_args(argv)
     pi = Pi(a.host)
-    return {"m1": m1, "m5": m5, "m7": m7, "m9": m9}[a.test](pi, a)
+    return {"m1": m1, "m5": m5, "m6": m6, "m7": m7, "m9": m9}[a.test](pi, a)
 
 
 if __name__ == "__main__":
