@@ -181,6 +181,34 @@ class VerifyTests(unittest.TestCase):
         s[6]["ta"] = 50
         self.bad(build(s), 5, "ticks_a went backwards")
 
+    def test_checker_resumed_from_flagged_anchor(self):
+        s = good() + [
+            dict(rtype=13, boot=1, mono=9, ta=0xffffffffffffffff, tb=0xffffffffffffffff, dist=20000,
+                 dist_b=20000, aux2=3, flags=cc.FLAG_RECEIPT),
+            dict(rtype=2, boot=1, mono=10, ta=50, tb=50, dist=25000, dist_b=25000),
+            dict(rtype=2, boot=1, mono=11, ta=45, tb=60, dist=26000, dist_b=26000),
+        ]
+        _, raws = cc.split_export(build(s))
+        parsed = []
+        ck = cc.Checker(PK)
+        for i, raw in enumerate(raws[:6]):
+            parsed.append(ck.feed(raw, i))
+        # resumed from the flagged anchor, with and without the carried context
+        for strip in (False, True):
+            anchor = dict(parsed[5])
+            if strip:
+                anchor.pop("_last_real_ticks")
+            ck2 = cc.Checker(PK, prev=anchor)
+            ck2.feed(raws[6], 6)  # 50 < commitment bytes, but fine as real ticks
+        # monotonicity is still enforced from the carried real ticks
+        ck3 = cc.Checker(PK, prev=parsed[5])
+        ck3.feed(raws[6], 6)
+        with self.assertRaises(cc.ChainError) as cm:
+            ck3.feed(raws[7], 7)
+        self.assertIn("ticks_a went backwards", str(cm.exception))
+        ck4 = cc.Checker(PK, prev=parsed[4])
+        self.assertEqual(ck4.last_real_ticks, (40, 40))
+
     def test_receipt_rejected_describes(self):
         s = good() + [dict(rtype=18, boot=1, mono=9, ta=40, tb=40, dist=20000, dist_b=20000, aux=2, aux2=3)]
         recs, _, _ = cc.verify_export(build(s), PK)

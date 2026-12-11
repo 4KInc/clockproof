@@ -108,7 +108,14 @@ class Checker:
         self.pubkey = pubkey
         self.prev = prev
         self.last_anchor = None if prev is None else prev.get("_last_anchor")
-        self.last_real_ticks = None if prev is None else (prev["ticks_a"], prev["ticks_b"])
+        if prev is None:
+            self.last_real_ticks = None
+        elif "_last_real_ticks" in prev:
+            self.last_real_ticks = prev["_last_real_ticks"]
+        elif prev["name"] == "ANCHORED" and prev["flags"] & FLAG_RECEIPT:
+            self.last_real_ticks = None  # its ticks are a commitment, not a floor
+        else:
+            self.last_real_ticks = (prev["ticks_a"], prev["ticks_b"])
 
     def feed(self, raw, index=None):
         r = parse(raw)
@@ -171,8 +178,10 @@ class Checker:
                 # Tick counters may only go backwards at a signed COUNTER_RESET. A receipt-flagged
                 # ANCHORED holds a 16-byte commitment there, not counts: skip it.
                 if r["name"] != "COUNTER_RESET" and not receipt_anchor:
-                    base = self.last_real_ticks or (prev["ticks_a"], prev["ticks_b"])
-                    for f, lo in zip(("ticks_a", "ticks_b"), base):
+                    base = self.last_real_ticks
+                    if base is None and not (prev["name"] == "ANCHORED" and prev["flags"] & FLAG_RECEIPT):
+                        base = (prev["ticks_a"], prev["ticks_b"])
+                    for f, lo in zip(("ticks_a", "ticks_b"), base or (0, 0)):
                         if r[f] < lo:
                             raise ChainError(i, f"{f} went backwards within boot {r['boot_id']} without COUNTER_RESET")
             if r["name"] == "ANCHORED":
@@ -185,6 +194,7 @@ class Checker:
         if not receipt_anchor:
             self.last_real_ticks = (r["ticks_a"], r["ticks_b"])
         r["_last_anchor"] = self.last_anchor
+        r["_last_real_ticks"] = self.last_real_ticks
         self.prev = r
         return r
 
