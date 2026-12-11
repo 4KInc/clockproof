@@ -197,7 +197,7 @@ def _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now
         check(True, "Anchor receipts verified against the pinned registry key "
               f"({cc.fingerprint(registry_pub)})")
     elif res["overall"] == "anchor, no receipt (unsigned)":
-        check(True, "No anchor receipts to verify: the chain predates registry receipts")
+        f["not_checked"].append("No registry receipts are present in this chain; anchor receipts were not checked.")
     elif own:
         check(False, f"Anchor receipts against the pinned registry key ({cc.fingerprint(registry_pub)}): "
                      f"{res['overall']}")
