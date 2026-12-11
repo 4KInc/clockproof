@@ -203,7 +203,11 @@ def _bundle(f, recs, registry_pub, receipts, statement, max_age, future_tol, now
                      f"{res['overall']}")
     if st:
         check(st["verdict"] == "OK", f"Registry head statement: {st['verdict']}")
-    if st and st.get("enroll_method") == 1:
+    # Only when the statement is authentic AND about this device/key: a "wrong key",
+    # "wrong device" or unverified statement must not have its enrolment method
+    # attributed to this chain.
+    if (st and st.get("enroll_method") == 1
+            and st.get("verdict") not in ("wrong key", "wrong device", "not verified (no registry key)", None)):
         f["not_checked"].append(
             "Enrolled by VIN hash (VIN not presented): the registry fixed this device by its "
             "ID hash, not by matching a VIN, so this certificate does not attest that the chain's "

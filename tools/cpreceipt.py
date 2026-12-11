@@ -29,7 +29,9 @@ RECEIPT_FMT = "<4sBBHQQQQ16s32s16s"
 #   0 = VIN presented and matched at enrollment (standard)
 #   1 = enrolled by VIN hash only (VIN not presented to the registry)
 # method 0 is byte-identical to the old all-zero pad, so old statements parse
-# unchanged. Bytes 6-7 stay reserved and must be zero.
+# unchanged. Values other than 0/1 are undefined; the parse stays lenient
+# (forward-compatible) and current consumers treat any non-1 value as standard.
+# Bytes 6-7 stay reserved and must be zero.
 STATEMENT_FMT = "<4sBB2x16sQ32sQQQIIQ16s"
 assert struct.calcsize(RECEIPT_FMT) == RECEIPT_SIZE
 assert struct.calcsize(STATEMENT_FMT) == STATEMENT_SIZE
