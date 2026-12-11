@@ -37,15 +37,17 @@ enum cp_type {
     CP_SCALED_FEED = 15,
     CP_SCALED_FEED_CLEAR = 16,
     CP_TAMPER_SUMMARY = 17,
+    CP_RECEIPT_REJECTED = 18,
 };
-#define CP_TYPE_MAX    17
+#define CP_TYPE_MAX    18
 #define CP_TYPE_MAX_V1 12
 
 #define CP_FLAG_BLOCKER_ACTIVE 0x0001u
 #define CP_FLAG_NO_IMU         0x0002u
 #define CP_FLAG_SCALED_ACTIVE  0x0004u  /* v2 */
+#define CP_FLAG_RECEIPT        0x0008u  /* v2: ANCHORED carries a registry receipt commitment in ticks_a/ticks_b */
 #define CP_FLAGS_KNOWN_V1      0x0003u
-#define CP_FLAGS_KNOWN         0x0007u
+#define CP_FLAGS_KNOWN         0x000fu
 
 /* TAMPER_ATTEMPT aux2 (v2): uid | path << 32 | errno returned << 48 */
 #define CP_TAMPER_AUX2(uid, path, err) \

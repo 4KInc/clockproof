@@ -26,12 +26,12 @@ TYPES = {
     10: "CONFIG", 11: "BOOT", 12: "BLOCKER_CLEAR",
     # version 2 only
     13: "ANCHORED", 14: "COUNTER_RESET", 15: "SCALED_FEED", 16: "SCALED_FEED_CLEAR",
-    17: "TAMPER_SUMMARY",
+    17: "TAMPER_SUMMARY", 18: "RECEIPT_REJECTED",
 }
 V1_MAX_TYPE = 12
 EVENTS = set(TYPES.values()) - {"CHECKPOINT"}
-FLAGS_KNOWN = {1: 0x0003, 2: 0x0007}
-FLAG_BLOCKER, FLAG_NO_IMU, FLAG_SCALED = 1, 2, 4
+FLAGS_KNOWN = {1: 0x0003, 2: 0x000f}
+FLAG_BLOCKER, FLAG_NO_IMU, FLAG_SCALED, FLAG_RECEIPT = 1, 2, 4, 8
 
 GAP_REASON = {1: "sampler heartbeat stale", 2: "notary restart"}
 WRITE_PATH = {1: "open for write", 2: "write", 3: "chmod", 4: "unlink", 5: "rename", 6: "devctl"}
@@ -108,6 +108,7 @@ class Checker:
         self.pubkey = pubkey
         self.prev = prev
         self.last_anchor = None if prev is None else prev.get("_last_anchor")
+        self.last_real_ticks = None if prev is None else (prev["ticks_a"], prev["ticks_b"])
 
     def feed(self, raw, index=None):
         r = parse(raw)
@@ -118,6 +119,7 @@ class Checker:
         if prev is not None and r["version"] != prev["version"]:
             raise ChainError(i, f"format version changes from {prev['version']} to {r['version']}")
         v = r["version"]
+        receipt_anchor = r["name"] == "ANCHORED" and bool(r["flags"] & FLAG_RECEIPT)
         if r["type"] not in TYPES or (v == 1 and r["type"] > V1_MAX_TYPE):
             raise ChainError(i, f"unknown record type {r['type']} for format v{v}")
         if r["flags"] & ~FLAGS_KNOWN[v]:
@@ -166,10 +168,12 @@ class Checker:
                     raise ChainError(i, f"{r['name']} without a new boot_id")
                 if r["mono_ns"] < prev["mono_ns"]:
                     raise ChainError(i, f"mono_ns went backwards within boot {r['boot_id']}")
-                # Tick counters may only go backwards at a signed COUNTER_RESET.
-                if r["name"] != "COUNTER_RESET":
-                    for f in ("ticks_a", "ticks_b"):
-                        if r[f] < prev[f]:
+                # Tick counters may only go backwards at a signed COUNTER_RESET. A receipt-flagged
+                # ANCHORED holds a 16-byte commitment there, not counts: skip it.
+                if r["name"] != "COUNTER_RESET" and not receipt_anchor:
+                    base = self.last_real_ticks or (prev["ticks_a"], prev["ticks_b"])
+                    for f, lo in zip(("ticks_a", "ticks_b"), base):
+                        if r[f] < lo:
                             raise ChainError(i, f"{f} went backwards within boot {r['boot_id']} without COUNTER_RESET")
             if r["name"] == "ANCHORED":
                 if r["aux2"] >= r["seq"]:
@@ -178,6 +182,8 @@ class Checker:
                     raise ChainError(i, f"ANCHORED seq {r['aux2']} does not advance past {self.last_anchor}")
         if r["name"] == "ANCHORED":
             self.last_anchor = r["aux2"]
+        if not receipt_anchor:
+            self.last_real_ticks = (r["ticks_a"], r["ticks_b"])
         r["_last_anchor"] = self.last_anchor
         self.prev = r
         return r
@@ -209,6 +215,12 @@ def verify_export(data, pubkey=None):
 
 def errno_name(n):
     return QNX_ERRNO.get(n, f"errno {n}")
+
+
+RECEIPT_REJECT_REASON = {
+    1: "bad signature", 2: "wrong key_id", 3: "wrong device_id",
+    4: "seq/head_hash mismatch", 5: "bad size", 6: "receipt required but absent",
+}
 
 
 def describe(r):
@@ -245,6 +257,9 @@ def describe(r):
         return f"A and B disagree by {a / 10:.1f} %"
     if n == "ANCHORED":
         return f"registry acknowledged up to seq {a2} (registry time {a}, as reported)"
+    if n == "RECEIPT_REJECTED":
+        why = RECEIPT_REJECT_REASON.get(a, f"reason {a}")
+        return f"registry receipt for seq {a2} refused: {why}"
     if n == "COUNTER_RESET":
         ch = "+".join(x for x, bit in (("A", 1), ("B", 2)) if a & bit) or "?"
         return (f"sampler counters went backwards ({ch}, sampler pid {a2}); odometer kept, "

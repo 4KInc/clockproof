@@ -121,6 +121,8 @@ static void test_record_roundtrip(void)
     cp_record_sign(&r, sk);
     cp_record_pack(&r, buf);
 
+    CHECK(CP_TYPE_MAX == CP_RECEIPT_REJECTED && strcmp(cp_type_name(CP_RECEIPT_REJECTED), "RECEIPT_REJECTED") == 0);
+    CHECK(CP_FLAG_RECEIPT == 0x0008u && CP_FLAGS_KNOWN == 0x000fu && CP_FLAGS_KNOWN_V1 == 0x0003u);
     CHECK(buf[0] == 'C' && buf[1] == 'P' && buf[2] == 'R' && buf[3] == 'F');
     CHECK(buf[4] == CP_REC_VERSION && buf[5] == 0);
     CHECK(buf[112] == 0x5a && buf[127] == 0x5a); /* device ID in bytes 112..127 */

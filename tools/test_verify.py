@@ -163,6 +163,32 @@ class VerifyTests(unittest.TestCase):
         s[6]["aux2"] = 6
         self.bad(build(s), 6, "not an earlier record")
 
+    def test_flagged_anchor_ticks_are_not_monotonic_checked(self):
+        # A receipt-flagged ANCHORED carries a 16-byte commitment in ticks_a/ticks_b, not counts.
+        s = good() + [
+            dict(rtype=13, boot=1, mono=9, ta=0x0102030405060708, tb=0x0001020304050607, dist=20000,
+                 dist_b=20000, aux=1700000000, aux2=3, flags=cc.FLAG_RECEIPT),
+            dict(rtype=2, boot=1, mono=10, ta=50, tb=50, dist=25000, dist_b=25000),
+        ]
+        s[5]["ta"], s[5]["tb"] = 1, 2  # below the last real ticks (40, 40)
+        recs, _, _ = cc.verify_export(build(s), PK)
+        self.assertEqual(len(recs), 7)
+        # the record after it is still checked against the last REAL ticks
+        s[6]["ta"] = 30
+        self.bad(build(s), 6, "ticks_a went backwards")
+        # an unflagged ANCHORED is still checked
+        s[5]["flags"] = 0
+        s[6]["ta"] = 50
+        self.bad(build(s), 5, "ticks_a went backwards")
+
+    def test_receipt_rejected_describes(self):
+        s = good() + [dict(rtype=18, boot=1, mono=9, ta=40, tb=40, dist=20000, dist_b=20000, aux=2, aux2=3)]
+        recs, _, _ = cc.verify_export(build(s), PK)
+        self.assertEqual(recs[5]["name"], "RECEIPT_REJECTED")
+        d = cc.describe(recs[5])
+        self.assertIn("wrong key_id", d)
+        self.assertIn("seq 3", d)
+
     def test_tamper_errno_is_reported_not_assumed(self):
         s = good() + [dict(rtype=7, boot=1, mono=9, ta=40, tb=40, dist=20000, dist_b=20000,
                            aux=77, aux2=1001 | (2 << 32) | (13 << 48))]
@@ -219,7 +245,8 @@ class VerifyTests(unittest.TestCase):
         recs, warn, _ = cc.verify_export(data, pk)
         self.assertEqual(warn, [])
         names = {r["name"] for r in recs}
-        self.assertEqual(names, set(cc.TYPES.values()))  # every record type appears
+        # every record type appears (RECEIPT_REJECTED is emitted by the notary only once receipts land)
+        self.assertEqual(names, set(cc.TYPES.values()) - {"RECEIPT_REJECTED"})
         self.assertEqual(recs[0]["device_id"], cc.device_id_for("CLOCKPROOF-DEMO-0001"))
         tamper = next(r for r in recs if r["name"] == "TAMPER_ATTEMPT")
         self.assertIn("EPERM", cc.describe(tamper))  # the demo stores errno 1; QNX names it EPERM
