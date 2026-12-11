@@ -3,8 +3,11 @@
 
 Emits a receipt entry that is genuine in every respect (well-formed, self-consistent,
 internally signed) except that it is signed by a key that is NOT the pinned registry
-key. A verifier or notary with the real registry key pinned must therefore reject it
-as "wrong key" (notary reason 2, verifier "wrong key"). It exists only so the live
+key. A verifier or notary with the real registry key pinned must therefore reject it.
+The notary verifies the receipt signature against the pinned key, which a non-registry
+key fails, so it records RECEIPT_REJECTED reason 1 ("bad signature"); reason 2 ("wrong
+key_id") is reached only when a signature does verify under the pinned key but the
+key_id field disagrees. The verifier reports "wrong key". It exists only so the live
 receipt-rejection demo has something to reject.
 
 The real registry is tools/cp-registry.py. This tool is deliberately separate from it
