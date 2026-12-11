@@ -635,6 +635,8 @@ static int mkdemo(const char *dir, const char *out)
     s.a_on = s.b_on = 0; s.motion = 32000; run(&s, 7);                 /* both cut, IMU moving */
     s.a_on = s.b_on = 1; s.motion = 0; run(&s, 10);
     cp_notary_tamper(&s.n, s.now, 4242, 1001, 2, 1);                   /* synthetic errno 1 */
+    for (int i = 0; i < 20; i++) cp_notary_tamper(&s.n, s.now, 4242, 1001, 2, 1); /* flood: some signed, rest suppressed */
+    run(&s, 11);                                                       /* > tamper_summary_ns -> TAMPER_SUMMARY */
     s.ok = 0; run(&s, 1); s.ok = 1; run(&s, 5);                        /* sampler gap */
     s.ta = s.tb = 0; s.pid = 222; run(&s, 10);                         /* counter reset */
     cp_notary_anchored(&s.n, s.now, s.c.n - 1, 1700000000u);

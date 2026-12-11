@@ -26,6 +26,7 @@ TYPES = {
     10: "CONFIG", 11: "BOOT", 12: "BLOCKER_CLEAR",
     # version 2 only
     13: "ANCHORED", 14: "COUNTER_RESET", 15: "SCALED_FEED", 16: "SCALED_FEED_CLEAR",
+    17: "TAMPER_SUMMARY",
 }
 V1_MAX_TYPE = 12
 EVENTS = set(TYPES.values()) - {"CHECKPOINT"}
@@ -253,6 +254,10 @@ def describe(r):
         return f"A/B = {a / 1e6:.3f} over the last {win / 1000:.1f} m of B; {under / 1000:.1f} m of it not counted"
     if n == "SCALED_FEED_CLEAR":
         return f"episode over: A/B = {a / 1e6:.3f}; {a2 / 1000:.1f} m driven, not counted"
+    if n == "TAMPER_SUMMARY":
+        span = f"spanning {a2 / 1e9:.1f} s" if a2 else "in one instant"
+        return (f"{a} further tamper attempt(s) suppressed by the rate limit ({span}); "
+                f"the count is signed, the individual attempts are not")
     return ""
 
 
