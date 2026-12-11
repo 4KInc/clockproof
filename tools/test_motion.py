@@ -83,6 +83,8 @@ class Pipeline(unittest.TestCase):
 
     def test_train_and_c_agrees(self):
         out = os.path.join(self.td.name, "model.h")   # any name: the C check must still use it
+        installed = os.path.join(REPO, "include", "cp_motion_model_gen.h")
+        before = open(installed, "rb").read() if os.path.exists(installed) else None
         import contextlib
         import io
         buf = io.StringIO()
@@ -98,8 +100,12 @@ class Pipeline(unittest.TestCase):
             h = f.read()
         self.assertIn("CP_MOTION_MODEL_INIT", h)
         self.assertIn('(synthetic, 12\\" wheel \\\\ \\303\\251)', h)
-        self.assertFalse(os.path.exists(os.path.join(REPO, "include", "cp_motion_model_gen.h")),
-                         "a model must never be written to include/ by the tests")
+        # The test trains to a temp --out; it must never create or modify the
+        # installed include/cp_motion_model_gen.h (a committed model is tolerated,
+        # as test_no_model_means_no_verdict also assumes).
+        after = open(installed, "rb").read() if os.path.exists(installed) else None
+        self.assertEqual(after, before,
+                         "the tests must not create or modify include/cp_motion_model_gen.h")
 
     def test_rejected_header_leaves_the_old_one(self):
         out = os.path.join(self.td.name, "keep.h")
