@@ -10,6 +10,8 @@ import struct
 from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
 
+import cpreceipt as cr
+
 REC_MAGIC = 0x46525043
 VERSIONS = (1, 2)
 CURRENT_VERSION = 2
@@ -297,3 +299,176 @@ def uncounted_mm(recs):
         if r["name"] in ("BLOCKER_CLEAR", "SCALED_FEED_CLEAR"):
             total += r["aux2"]
     return total
+
+
+class ReceiptError(Exception):
+    """A receipts sidecar or statement file that is malformed (not merely unverifiable)."""
+
+
+def split_receipts(blob):
+    """Split a .receipts sidecar into 200-byte (R, sig, pubkey) entries. Raises ReceiptError."""
+    if len(blob) % cr.RECEIPT_ENTRY_SIZE:
+        raise ReceiptError(f"receipts sidecar is {len(blob)} bytes, not a multiple of "
+                           f"{cr.RECEIPT_ENTRY_SIZE} (truncated or corrupt)")
+    n = cr.RECEIPT_ENTRY_SIZE
+    return [blob[i:i + n] for i in range(0, len(blob), n)]
+
+
+def _anchor_verdict(a, entry, by_seq, pub):
+    """Verdict for one flagged ANCHORED against its commitment-matched entry (or None)."""
+    if entry is None:
+        return "missing receipt"
+    R, sig = entry[:cr.RECEIPT_SIZE], entry[cr.RECEIPT_SIZE:cr.RECEIPT_SIZE + 64]
+    if not cr.check_receipt(pub, R, sig):
+        return "wrong key"
+    try:
+        rc = cr.unpack_receipt(R)
+    except ValueError:
+        return "field mismatch"
+    if rc["key_id"] != cr.regkey_id(pub):
+        return "wrong key"
+    if rc["anchored_seq"] != a["aux2"]:
+        return "swapped receipt"
+    head = by_seq.get(rc["anchored_seq"])
+    if (head is None or rc["head_hash"] != rec_hash(head["body"]) or rc["km_a_mm"] != head["dist_mm"]
+            or rc["km_b_mm"] != head["dist_b_mm"] or rc["device_id"] != head["device_id"]):
+        return "field mismatch"
+    return "VERIFIED"
+
+
+def verify_statement(recs, statement_bytes, pub, max_age, now, future_tol):
+    if len(statement_bytes) != cr.STATEMENT_SIZE + 64:
+        raise ReceiptError(f"statement is {len(statement_bytes)} bytes, expected "
+                           f"{cr.STATEMENT_SIZE + 64}")
+    S, sig = statement_bytes[:cr.STATEMENT_SIZE], statement_bytes[cr.STATEMENT_SIZE:]
+    out = dict(verdict=None, issued_time=None, stale=False, anchored_seq=None)
+    if pub is None:
+        out["verdict"] = "not verified (no registry key)"
+        return out
+    if not cr.check_statement(pub, S, sig):
+        out["verdict"] = "wrong key"
+        return out
+    try:
+        st = cr.unpack_statement(S)
+    except ValueError:
+        out["verdict"] = "wrong key"
+        return out
+    out.update(issued_time=st["issued_time"], anchored_seq=st["anchored_seq"],
+               incidents=dict(rollback_count=st["rollback_count"], fork_count=st["fork_count"],
+                              latest_incident_time=st["latest_incident_time"],
+                              issued_time=st["issued_time"]))
+    if st["key_id"] != cr.regkey_id(pub):
+        out["verdict"] = "wrong key"
+    elif recs and st["device_id"] != recs[0]["device_id"]:
+        out["verdict"] = "wrong device"
+    else:
+        head = recs[-1]
+        at = next((r for r in recs if r["seq"] == st["anchored_seq"]), None)
+        if head["seq"] < st["anchored_seq"] or head["dist_mm"] < st["km_a_mm"]:
+            out["verdict"] = "ROLLBACK"
+        elif at is None or rec_hash(at["body"]) != st["head_hash"]:
+            out["verdict"] = "FORK"
+        else:
+            out["verdict"] = "OK"
+    age = now - st["issued_time"]
+    out["stale"] = age > max_age
+    if out["verdict"] == "OK":
+        if st["issued_time"] - now > future_tol:
+            out["verdict"] = "CLOCK SKEW"
+        elif out["stale"]:
+            out["verdict"] = "STALE STATEMENT"
+    return out
+
+
+def verify_anchors(recs, receipt_entries, statement_bytes, registry_pub, max_age=86400, now=0,
+                   future_tol=300):
+    """Per-anchor registry verdicts (spec section 6) and the head-statement verdict (section 2b).
+
+    recs: verified chain records. receipt_entries: the .receipts blob (bytes) or a list of 200-byte
+    entries. Receipts are matched to anchors BY the 16-byte commitment, not by seq. Raises
+    ReceiptError for a malformed sidecar or statement file.
+    """
+    entries = split_receipts(receipt_entries) if isinstance(receipt_entries, (bytes, bytearray)) \
+        else list(receipt_entries or [])
+    for e in entries:
+        if len(e) != cr.RECEIPT_ENTRY_SIZE:
+            raise ReceiptError("receipt entry is not 200 bytes")
+    by_seq = {r["seq"]: r for r in recs}
+    by_commit = {}
+    for e in entries:
+        by_commit.setdefault(cr.commit(e[:cr.RECEIPT_SIZE]), e)
+
+    anchors, seen_flagged, committed = [], False, set()
+    anchor_seqs = set()
+    for r in recs:
+        if r["name"] != "ANCHORED":
+            continue
+        flagged = bool(r["flags"] & FLAG_RECEIPT)
+        c = struct.pack("<QQ", r["ticks_a"], r["ticks_b"]) if flagged else None
+        item = dict(seq=r["seq"], anchored_seq=r["aux2"], flagged=flagged, detail=None)
+        if registry_pub is None:
+            v = "not verified (no registry key)"
+        elif not flagged:
+            v = "anchor without receipt after receipts began" if seen_flagged \
+                else "anchor, no receipt (unsigned)"
+        else:
+            e = by_commit.get(c)
+            if e is not None:
+                committed.add(c)
+                v = _anchor_verdict(r, e, by_seq, registry_pub)
+                if v == "wrong key":
+                    try:
+                        key_id = cr.unpack_receipt(e[:cr.RECEIPT_SIZE])["key_id"].hex()
+                    except ValueError:
+                        key_id = "?"
+                    item["detail"] = dict(pinned_fingerprint=fingerprint(registry_pub),
+                                          receipt_pubkey_fingerprint=fingerprint(
+                                              e[cr.RECEIPT_SIZE + 64:]), receipt_key_id=key_id)
+            else:
+                v = "missing receipt"
+                for e2 in entries:  # an entry that names this seq but whose hash differs
+                    try:
+                        if cr.unpack_receipt(e2[:cr.RECEIPT_SIZE])["anchored_seq"] == r["aux2"]:
+                            v = "receipt hash mismatch"
+                            committed.add(cr.commit(e2[:cr.RECEIPT_SIZE]))
+                            break
+                    except ValueError:
+                        pass
+        if flagged:
+            seen_flagged = True
+            anchor_seqs.add(r["aux2"])
+        item["verdict"] = v
+        anchors.append(item)
+
+    if registry_pub is not None:
+        for e in entries:
+            c = cr.commit(e[:cr.RECEIPT_SIZE])
+            if c in committed:
+                continue
+            try:
+                s = cr.unpack_receipt(e[:cr.RECEIPT_SIZE])["anchored_seq"]
+            except ValueError:
+                s = None
+            anchors.append(dict(seq=None, anchored_seq=s, flagged=False, detail=None,
+                                verdict="duplicate receipt (harmless)" if s in anchor_seqs
+                                else "orphan receipt (harmless)"))
+
+    harmless = ("VERIFIED", "duplicate receipt (harmless)", "orphan receipt (harmless)")
+    own = [a for a in anchors if a["seq"] is not None]
+    bad = [a["verdict"] for a in own if a["verdict"] not in harmless
+           and not (a["verdict"] == "anchor, no receipt (unsigned)" and seen_flagged)]
+    if not own:
+        overall = "no anchors"
+    elif bad:
+        overall = bad[0]
+    else:
+        overall = "VERIFIED"
+    out = dict(anchors=anchors, overall=overall, stale=False,
+               incidents=dict(rollback_count=0, fork_count=0, latest_incident_time=0, issued_time=None))
+    if statement_bytes is not None:
+        st = verify_statement(recs, statement_bytes, registry_pub, max_age, now, future_tol)
+        out["statement"] = st
+        out["stale"] = st["stale"]
+        if "incidents" in st:
+            out["incidents"] = st["incidents"]
+    return out
