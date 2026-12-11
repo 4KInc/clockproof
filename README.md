@@ -69,7 +69,7 @@ yet measured says so.
 | Power pull mid-spin (M7) | 10 hard USB-C power pulls mid-spin: each time the chain verifies, exactly one `POWERLOSS` whose durable seq equals the last reported record, metres lost 0.25-1.95 m, all under one checkpoint interval. **10/10** | [`m7`](results/rig/m7-20261209-232958/report.txt) |
 | Scaled feed on the real rig (M9) | Pico drives A at k × B for k = 0.9/0.8/0.6 at three speeds: `SCALED_FEED` within 3 s in 10/10 per setting (latency 0.11-1.26 s), metres not counted within one tick (±0 mm); no false alarm in a 10-minute A = B leg | [`m9`](results/rig/m9-20261208-233001/report.txt) |
 | Explanation grounded in the facts (Part F) | 6 runs on Pi and demo chains in 6 languages: 4 model texts passed the checker, 2 were rejected (a true number cited to the wrong record; numbers spelled out) and replaced by the template; 3.8-5.7 s each on an M1 Max | [`f-explain.txt`](results/f-explain.txt) |
-| Full card-image restore (M10) | **not measured yet**; the directory-restore version above is | |
+| Full card-image restore (M10) | **not measured yet** on the whole card; the directory-restore version passed ([`a5-rollback.txt`](results/a5-rollback.txt)). The card-image driver ([`tools/demo-rollback-cardimage.sh`](tools/demo-rollback-cardimage.sh)) is written — same registry flow as A5 with `dd` imaging of the physical card — and its dry-run oracle (`tools/dryrun-m10.py`) passes OK→ROLLBACK→FORK over the real registry; the hardware run awaits the spare-card reflash and non-zero km | [`dryrun-m10.py`](tools/dryrun-m10.py) |
 
 The security and anchoring runs above had no sensors connected, so their records
 read 0.000 km and the rollback was caught by record number; the rig milestones
