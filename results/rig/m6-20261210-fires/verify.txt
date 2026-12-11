@@ -1,0 +1,13 @@
+chain verifies: 4002 records
+warning: no trusted key given: checked against the key GENESIS names (self-consistent only)
+BLOCKER_SUSPECT total 40  (aux=1 single-feed, aux=2 both-feeds+IMU)
+
+BLOCKER_SUSPECT{2} fires (A and B stopped, IMU moving):
+  seq 3862    A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  seq 3875    A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  seq 3903    A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  seq 3952    A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  seq 3961    A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+
+{2} fires: 5
+{1} fires: 35  (single-feed rule, correct when only A cut)

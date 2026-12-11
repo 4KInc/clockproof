@@ -1,0 +1,46 @@
+M6 - IMU both-feeds rule: live detection evidence
+rig session 2026-12-10, Raspberry Pi 5 / QNX 8.0
+
+SETUP
+  MPU-6050 (GY-521) on I2C bus 1, address 0x68 (AD0 tied low), qnxuser in group i2c.
+  Probes clean: WHO_AM_I 0x68, ~200 Hz, ~1.0 g at rest, FIFO resets 0.
+  Board coupled to the DC motor can (senses the motor's vibration, not steady motion).
+  Motion model built into odo-notary/odo-imu: logistic regression on 350 windows from
+  12 recordings (6 moving, 2 still, 2 tapped, 2 carried), held-out accuracy 0.957 at P>=0.9.
+  Rule (src/cp_notary.c): BLOCKER_SUSPECT{2} fires when motion_q15 >= 0.9 (29491) AND both
+  A and B are silent, held continuously for imu_ns = 5 s. Any dip < 0.9 or any A/B tick resets.
+
+LIVE P(moving) SEPARATION (odo-imu live, Pi clock)
+  At rest / motor off:  P(moving) ~0.00  (motion_q15 0-64; features at the still floor,
+                        acc ~ -2.5, bands ~ -5.5 standardized).
+  Motor on, hands off:  P(moving) = 1.000 sustained (13+ consecutive 1 s windows),
+                        representative features acc -0.93, band_5_20 -1.9, band_20_50 -2.9,
+                        gyro ~0.03 (low = genuine motor vibration, not handling).
+  Tap test: taps raised gyro and drove P -> 0.000, confirming the model rejects handling
+  (high gyro) and fires only on motor-type vibration (high acc, low gyro) - working as designed.
+  Wheel speed during captures: A ~= B ~= 4.2-4.3 ticks/s (verified by odo-ticks deltas).
+
+DETECTION FIRES (from the signed chain, verified on the Mac - see verify.txt, chain.bin)
+  Chain verifies: 4002 records, self-consistent to its GENESIS key.
+  BLOCKER_SUSPECT{2} ("A and B stopped, IMU moving"): 5 signed fires
+    seq 3862, 3875, 3903, 3952, 3961.
+  Each: both Hall feeds cut with the motor running -> P(moving) held >= 0.9 for 5 s -> alarm.
+  One clean trace (watcher): both channels went silent, motion a solid 32767 throughout,
+  BLOCKER_SUSPECT raised ~5 s after both went quiet (the fixed imu_ns window), and it did
+  NOT fire during the ~4 s when only B was cut.
+  BLOCKER_SUSPECT{1} ("A stopped, B moving"): 35 records - the single-feed rule firing
+  correctly (M5/M7 runs plus the asymmetric A-before-B flips during M6 bring-up). Confirms
+  {2} is distinct and only triggers when BOTH feeds are silent.
+  Every SUSPECT has a matching BLOCKER_CLEAR (40/40) when a feed resumed.
+
+STATUS
+  Core {2} detection CONFIRMED: 5 cryptographically-signed, chain-verified both-feeds fires;
+  clean live P(moving) separation; correct rejection of single-feed cuts and of handling.
+  STILL PENDING for the full M6 exit test:
+    - the formal 10/10 consecutive both-feeds trials with per-trial latency,
+    - the motor-off no-false-alarm leg,
+    - the sampler-timing recheck with the IMU wired.
+  Blocked purely by hardware, not logic: the vibration coupling is a knife-edge (a bump from
+  reaching in to flip the toggles, with a loose cardboard base, knocks the MPU off its spot),
+  and late in the session the motor's buzz faded (battery). To finish: a rigid clamp
+  (rubber band / zip tie / hot glue) + taped-down base + fresh batteries, then run 10/10.
