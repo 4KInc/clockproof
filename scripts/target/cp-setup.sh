@@ -18,5 +18,16 @@ mkdir -p /data/cp "$BIN"
 chown cpnotary:cpnotary /data/cp
 chmod 700 /data/cp
 chmod 755 /data/opt "$BIN"
+
+# The registry's PUBLIC key, pinned: root-owned and read-only, so the notary (cpnotary)
+# can read it but never change what it trusts. Public key only; no secret is involved.
+if [ -f "$CP/registry.pub" ]; then
+    cp "$CP/registry.pub" /data/cp/registry.pub
+    chown 0:0 /data/cp/registry.pub
+    chmod 0444 /data/cp/registry.pub
+else
+    echo "cp-setup: no $CP/registry.pub (copy examples/registry.pub there): notary stays unprovisioned"
+fi
 echo "cp-setup: $(id cpnotary); $(id cpuplink); $(id cpsampler)"
 ls -ld /data/cp "$BIN"
+ls -l /data/cp/registry.pub 2>/dev/null || true

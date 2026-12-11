@@ -44,11 +44,13 @@
 #include "cp_record.h"
 #include "cp_rt.h"
 #include "cp_shm.h"
+#include "cp_sidecar.h"
+#include "cp_receipt.h"
 #include "odo_dcmd.h"
 
 #define BOOT_MARKER "/cp_notary_boot"
 
-enum { K_KM, K_STATUS, K_CHAIN };
+enum { K_KM, K_STATUS, K_CHAIN, K_RECEIPTS };
 struct odo_attr { iofunc_attr_t attr; int kind; };
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
@@ -69,6 +71,13 @@ static _Atomic int imu_up;
 static _Atomic int imu_q15 = -1;
 static _Atomic uint64_t imu_at_ns, imu_windows;
 static uint8_t outbuf[65536];
+
+/* The pinned registry PUBLIC key (never a secret), loaded once at startup. */
+static uint8_t registry_pub[32];
+static int registry_pinned;
+static const char *sidecar_dir = "/data/cp";
+_Static_assert(ODO_RECEIPT_LEN == CP_RECEIPT_ENTRY_SIZE, "devctl receipt size must match the receipt entry");
+_Static_assert(sizeof(struct odo_anchor) >= ODO_RECEIPT_LEN, "odo_anchor carries the receipt");
 
 static void log_event(uint64_t before)
 {
@@ -192,6 +201,24 @@ static int h_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
     if (a->kind == K_CHAIN) {
         a->attr.nbytes = (off_t)cp_chain_export_size(&C);
         got = cp_chain_export_read(&C, (uint64_t)off, outbuf, want);
+    } else if (a->kind == K_RECEIPTS) {
+        /* Whole 200-byte entries only (a torn tail is never shown); read-only. */
+        char p[256];
+        struct stat sb;
+        uint64_t total = 0;
+        snprintf(p, sizeof p, "%s/receipts", sidecar_dir);
+        if (stat(p, &sb) == 0) total = (uint64_t)sb.st_size / CP_SIDECAR_ENTRY;
+        a->attr.nbytes = (off_t)(total * CP_SIDECAR_ENTRY);
+        while (off >= 0 && (uint64_t)got < want && (uint64_t)off / CP_SIDECAR_ENTRY < total) {
+            uint8_t ent[CP_SIDECAR_ENTRY];
+            uint64_t idx = (uint64_t)off / CP_SIDECAR_ENTRY, in = (uint64_t)off % CP_SIDECAR_ENTRY;
+            if (cp_sidecar_read(sidecar_dir, idx, ent) != 0) { if (!got) got = -1; break; }
+            size_t take = CP_SIDECAR_ENTRY - (size_t)in;
+            if (take > want - (size_t)got) take = want - (size_t)got;
+            memcpy(outbuf + got, ent + in, take);
+            got += (ssize_t)take;
+            off += (off_t)take;
+        }
     } else {
         char text[1024];
         size_t len = a->kind == K_KM
@@ -231,12 +258,18 @@ static int h_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb)
         uid_t uid;
         client(ctp, &pid, &uid);
         if (uid != uplink_uid) return refuse(ctp, 6);
-        if (msg->i.nbytes < sizeof(struct odo_anchor)) return EINVAL;
+        /* Size check at the boundary, before any crypto: the message must be exactly one
+         * struct odo_anchor and the receipt exactly ODO_RECEIPT_LEN bytes (or absent, len 0).
+         * A short or long receipt is refused with EINVAL, never truncated or over-read. */
+        if (msg->i.nbytes != sizeof(struct odo_anchor)) return EINVAL;
         struct odo_anchor an;
         memcpy(&an, _DEVCTL_DATA(msg->i), sizeof an);
+        if (an.receipt_len != 0 && an.receipt_len != ODO_RECEIPT_LEN) return EINVAL;
         pthread_mutex_lock(&mu);
         before = C.n;
-        e = ready ? cp_notary_anchored(&N, cp_now_ns(), an.seq, an.recv_time) : CP_ERR_ARG;
+        e = ready ? cp_notary_anchored(&N, cp_now_ns(), an.seq, an.recv_time,
+                                       an.receipt_len ? an.receipt : NULL, an.receipt_len)
+                  : CP_ERR_ARG;
         if (e == CP_OK) log_event(before);
         pthread_mutex_unlock(&mu);
         if (e == CP_ERR_ARG) return ready ? EINVAL : EAGAIN;
@@ -386,6 +419,34 @@ static int drop_abilities(void)
     return k;
 }
 
+/* Load the pinned registry PUBLIC key: <dir>/registry.pub, exactly 32 bytes, owned by root and
+ * not writable by anyone (installed 0444 by cp-setup.sh), so the notary cannot alter what it
+ * trusts. Absent: no key pinned, the legacy unflagged path (an unprovisioned device). Present
+ * but wrong: refuse to start rather than silently run unpinned. Returns 0 or -1. */
+static int load_registry_pub(const char *dir)
+{
+    char p[256];
+    snprintf(p, sizeof p, "%s/registry.pub", dir);
+    int fd = open(p, O_RDONLY);
+    if (fd < 0) {
+        if (errno == ENOENT) { fprintf(stderr, "odo-notary: no %s: receipts not required (unprovisioned)\n", p); return 0; }
+        fprintf(stderr, "odo-notary: %s: %s\n", p, strerror(errno));
+        return -1;
+    }
+    struct stat sb;
+    uint8_t buf[33];
+    ssize_t n = fstat(fd, &sb) == 0 ? read(fd, buf, sizeof buf) : -1;
+    close(fd);
+    if (sb.st_uid != 0 || (sb.st_mode & 0222) || n != (ssize_t)sizeof registry_pub) {
+        fprintf(stderr, "odo-notary: %s must be exactly 32 bytes, root-owned, read-only: refusing to start\n", p);
+        return -1;
+    }
+    memcpy(registry_pub, buf, sizeof registry_pub);
+    registry_pinned = 1;
+    fprintf(stderr, "odo-notary: registry key pinned from %s: receipts required\n", p);
+    return 0;
+}
+
 static void usage(void)
 {
     fprintf(stderr, "usage: odo-notary -V VIN [-d dir] [-u um_per_tick] [-K] [-U user] [-A uplink_user]\n"
@@ -444,9 +505,9 @@ int main(int argc, char **argv)
     iof.chown = h_chown;
     iof.utime = h_utime;
     iof.space = h_space;
-    static struct odo_attr attrs[3];
-    const char *paths[3] = { ODO_KM, ODO_STATUS, ODO_CHAIN };
-    for (int i = 0; i < 3; i++) {
+    static struct odo_attr attrs[4];
+    const char *paths[4] = { ODO_KM, ODO_STATUS, ODO_CHAIN, ODO_RECEIPTS };
+    for (int i = 0; i < 4; i++) {
         iofunc_attr_init(&attrs[i].attr, S_IFREG | 0444, NULL, NULL);
         attrs[i].kind = i;
         if (resmgr_attach(dpp, &rattr, paths[i], _FTYPE_ANY, 0, &cf, &iof, &attrs[i].attr) == -1) {
@@ -469,6 +530,9 @@ int main(int argc, char **argv)
     uint8_t sk[CP_SK_SIZE], pk[CP_PK_SIZE];
     int e = cp_key_load(dir, create, sk, pk);
     if (e != CP_OK) { fprintf(stderr, "odo-notary: key in %s: %d (%s)\n", dir, e, strerror(errno)); return 1; }
+    sidecar_dir = dir;
+    e = load_registry_pub(dir);
+    if (e != 0) return 1;
     cp_open_info_t info;
     e = cp_chain_open(&C, dir, sk, pk, &info);
     memset(sk, 0, sizeof sk);
@@ -487,6 +551,8 @@ int main(int argc, char **argv)
     cp_notary_cfg_default(&cfg);
     cfg.vin = vin;
     cfg.um_per_tick = um;
+    cfg.registry_pub = registry_pinned ? registry_pub : NULL;
+    cfg.sidecar_dir = dir;
     cp_obs_t o = observe();
     pthread_mutex_lock(&mu);
     uint64_t before = C.n;

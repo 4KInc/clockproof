@@ -160,6 +160,26 @@ static void hex(char *out, const uint8_t *p, size_t n)
     for (size_t i = 0; i < n; i++) snprintf(out + 2 * i, 3, "%02x", p[i]);
 }
 
+/* Decode 2*n hex digits from s into out. Returns 0 only if there are exactly 2*n digits
+ * followed by the end of the string. */
+static int unhex(const char *s, uint8_t *out, size_t n)
+{
+    if (strlen(s) != 2 * n) return -1;
+    for (size_t i = 0; i < n; i++) {
+        unsigned v = 0;
+        for (int j = 0; j < 2; j++) {
+            char c = s[2 * i + (size_t)j];
+            unsigned d = c >= '0' && c <= '9' ? (unsigned)(c - '0')
+                       : c >= 'a' && c <= 'f' ? (unsigned)(c - 'a' + 10)
+                       : c >= 'A' && c <= 'F' ? (unsigned)(c - 'A' + 10) : 99u;
+            if (d > 15) return -1;
+            v = v << 4 | d;
+        }
+        out[i] = (uint8_t)v;
+    }
+    return 0;
+}
+
 /* Upload once. Returns 0 if the registry answered OK. */
 static int upload_once(unsigned long long *anchored_by_us)
 {
@@ -199,6 +219,8 @@ static int upload_once(unsigned long long *anchored_by_us)
     static uint8_t buf[4096 * CP_REC_SIZE];
     unsigned long long acked = anchored;
     unsigned long long recv_time = 0;
+    uint8_t receipt[ODO_RECEIPT_LEN];
+    int have_receipt = 0, bad_receipt = 0;
     for (uint64_t s = first; s < n; ) {
         uint64_t k = n - s < batch ? n - s : batch;
         if (k > sizeof buf / CP_REC_SIZE) k = sizeof buf / CP_REC_SIZE;
@@ -222,13 +244,31 @@ static int upload_once(unsigned long long *anchored_by_us)
               (unsigned long long)(s + k - 1), status, acked, detail[0] ? ": " : "", detail);
         ok = strcmp(status, "OK") == 0;
         if (!ok) break;
+        /* The receipt of the last OK reply is the one the anchor will carry. No receipt is
+         * relayed as "none" (the notary decides: refused if it has a key pinned). A receipt
+         * that is not exactly 200 bytes of hex is never relayed truncated or padded. */
+        char rhex[2 * ODO_RECEIPT_LEN + 2];
+        have_receipt = bad_receipt = 0;
+        if (field_str(reply, "receipt", rhex, sizeof rhex) == 0) {
+            if (unhex(rhex, receipt, sizeof receipt) == 0) have_receipt = 1;
+            else bad_receipt = 1;
+        }
         s += k;
     }
     close(fd);
 
     if (ok && new_content && acked > anchored && (*anchored_by_us == ~0ull || acked > *anchored_by_us)) {
+        if (bad_receipt) {
+            logf_("registry receipt for seq %llu is not %u bytes of hex; not relayed", acked, ODO_RECEIPT_LEN);
+            return -1;
+        }
 #ifdef __QNXNTO__
+        /* Read-only: the uplink only relays the bytes; the notary verifies and signs. */
         struct odo_anchor an = { .seq = acked, .recv_time = (uint32_t)recv_time };
+        if (have_receipt) {
+            an.receipt_len = ODO_RECEIPT_LEN;
+            memcpy(an.receipt, receipt, sizeof an.receipt);
+        }
         int dfd = open(chain_path, O_RDONLY);
         int e = dfd < 0 ? errno : devctl(dfd, DCMD_ODO_ANCHOR, &an, sizeof an, NULL);
         if (dfd >= 0) close(dfd);
@@ -236,7 +276,8 @@ static int upload_once(unsigned long long *anchored_by_us)
         else logf_("notary refused ANCHORED for seq %llu: errno %d (%s)", acked, e, strerror(e));
 #else
         *anchored_by_us = acked;
-        logf_("would ask the notary to sign ANCHORED for seq %llu (registry time %llu)", acked, recv_time);
+        logf_("would ask the notary to sign ANCHORED for seq %llu (registry time %llu, receipt %s)", acked,
+              recv_time, have_receipt ? "yes" : "none");
 #endif
     }
     return ok ? 0 : -1;
