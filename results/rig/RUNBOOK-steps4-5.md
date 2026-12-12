@@ -260,8 +260,12 @@ with the registry up and the Mac awake (`caffeinate` above). Nothing to pull.
 M=results/rig/overnight-$(date +%Y%m%d); mkdir -p $M
 PI 'cat /dev/odo/chain' > $M/chain.bin
 ( cd $REG && $PY ~/Projects/clockproof/tools/cp-registry.py --db registry.sqlite export-bundle $DEVICE_ID $OLDPWD/$M/bundle )
+# -o writes whatever --json selects (JSON when --json is set), so run twice:
+# once for the HTML certificate, once for the JSON facts to stdout.
 $PY tools/cp-certificate.py $M/chain.bin --registry-pub $PINNED \
-   --receipts $M/bundle.receipts --statement $M/bundle.statement -o $M/certificate.html --json > $M/cert.json
+   --receipts $M/bundle.receipts --statement $M/bundle.statement -o $M/certificate.html
+$PY tools/cp-certificate.py $M/chain.bin --registry-pub $PINNED \
+   --receipts $M/bundle.receipts --statement $M/bundle.statement --json > $M/cert.json
 $PY -c "import json;f=json.load(open('$M/cert.json'));print('verdict',f['verdict']); \
 print('anchors VERIFIED:', all(a['verdict'] in ('VERIFIED','orphan receipt (harmless)') for a in (f.get('receipts') or {}).get('anchors',[])))"
 # PASS = verdict VERIFIED and every anchor VERIFIED (orphans, if any, harmless).
