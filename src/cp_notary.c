@@ -8,18 +8,27 @@
 
 #ifdef CP_FAULT_PULL
 /* TEST/DEMO ONLY. Compiled only into the odo-notary-faultpull target (-DCP_FAULT_PULL),
- * never into the production build (make qnx / QTARGETS) or the host tests. It holds the
- * notary in the fsync->ANCHORED gap so an external power pull lands an orphan receipt
- * (sidecar fsynced) with no ANCHORED record. See src/cp_notary.c anchored_receipt(). */
+ * never into the production build (make qnx / QTARGETS) or the host tests. Even when
+ * compiled in, it does NOTHING unless the environment variable CP_FAULT_PULL=1 is set,
+ * and then it fires at most ONCE per process. So an odo-notary-faultpull started without
+ * that env behaves exactly like the production notary. When armed, it holds the notary in
+ * the fsync->ANCHORED gap (one anchor) so an external power pull lands an orphan receipt
+ * (sidecar fsynced) with no ANCHORED record. See anchored_receipt() below. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 static void cp_fault_pull_hook(void)
 {
-    fprintf(stderr, "odo-notary: CP_FAULT_PULL: sidecar fsynced, ANCHORED NOT yet written."
+    static int fired = 0;
+    const char *e = getenv("CP_FAULT_PULL");
+    if (fired || !e || strcmp(e, "1") != 0) return; /* disarmed unless CP_FAULT_PULL=1; once per process */
+    fired = 1;
+    fprintf(stderr, "odo-notary: CP_FAULT_PULL armed: sidecar fsynced, ANCHORED NOT yet written."
                     " PULL NOW (holding 30 s)...\n");
     fflush(stderr);
     sleep(30);
-    fprintf(stderr, "odo-notary: CP_FAULT_PULL: 30 s elapsed with no pull; writing ANCHORED normally.\n");
+    fprintf(stderr, "odo-notary: CP_FAULT_PULL: 30 s elapsed with no pull; writing ANCHORED normally"
+                    " (will not fire again this process).\n");
     fflush(stderr);
 }
 #endif
