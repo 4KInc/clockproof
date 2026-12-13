@@ -1,0 +1,1 @@
+2026-12-13T17:17:16Z  power pulled in fsync->ANCHORED gap (CP_FAULT_PULL armed, "PULL NOW" window)

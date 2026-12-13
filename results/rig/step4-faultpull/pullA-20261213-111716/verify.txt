@@ -1,0 +1,1241 @@
+warning: no trusted key given: checked against the key GENESIS names (self-consistent only)
+   seq  boot       km (A)       km (B)  event
+     0     1        0.000        0.000  GENESIS           calibration 50000 um/tick
+    27     2        0.000        0.000  POWERLOSS         previous boot ended without SHUTDOWN (last seq 26)
+    30     2        0.108        0.110  SCALED_FEED       A/B = 0.810 over the last 10.0 m of B; 1.9 m of it not counted
+    31     2        0.190        0.210  SCALED_FEED_CLEAR episode over: A/B = 0.818; 20.0 m driven, not counted
+  1540     2      150.369      150.391  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1544     2      150.702      150.760  SCALED_FEED_CLEAR episode over: A/B = 0.902; 37.2 m driven, not counted
+  1548     2      151.015      151.073  SCALED_FEED       A/B = 0.912 over the last 12.5 m of B; 1.1 m of it not counted
+  1552     2      151.353      151.448  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1556     2      151.668      151.765  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1560     2      152.007      152.140  SCALED_FEED_CLEAR episode over: A/B = 0.904; 37.3 m driven, not counted
+  1563     2      152.316      152.450  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1567     2      152.655      152.825  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1571     2      152.969      153.140  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1575     2      153.308      153.515  SCALED_FEED_CLEAR episode over: A/B = 0.904; 37.2 m driven, not counted
+  1578     2      153.615      153.824  SCALED_FEED       A/B = 0.908 over the last 12.5 m of B; 1.1 m of it not counted
+  1582     2      153.954      154.199  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1586     2      154.267      154.514  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1590     2      154.606      154.889  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.4 m driven, not counted
+  1594     2      154.917      155.201  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1598     2      155.256      155.576  SCALED_FEED_CLEAR episode over: A/B = 0.904; 37.4 m driven, not counted
+  1601     2      155.567      155.888  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1605     2      155.906      156.263  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1609     2      156.218      156.576  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1613     2      156.556      156.951  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.4 m driven, not counted
+  1616     2      156.802      157.198  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1618     2      156.965      157.378  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1620     2      157.113      157.527  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1622     2      157.276      157.707  SCALED_FEED_CLEAR episode over: A/B = 0.906; 18.0 m driven, not counted
+  1624     2      157.426      157.858  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1626     2      157.589      158.038  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1628     2      157.738      158.189  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1630     2      157.902      158.369  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1632     2      158.052      158.520  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1634     2      158.209      158.694  SCALED_FEED_CLEAR episode over: A/B = 0.905; 17.7 m driven, not counted
+  1636     2      158.359      158.845  SCALED_FEED       A/B = 0.917 over the last 12.0 m of B; 1.0 m of it not counted
+  1638     2      158.522      159.025  SCALED_FEED_CLEAR episode over: A/B = 0.906; 18.0 m driven, not counted
+  1640     2      158.673      159.177  SCALED_FEED       A/B = 0.904 over the last 12.0 m of B; 1.1 m of it not counted
+  1642     2      158.836      159.357  SCALED_FEED_CLEAR episode over: A/B = 0.906; 18.0 m driven, not counted
+  1644     2      158.986      159.508  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1646     2      159.149      159.688  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1648     2      159.298      159.839  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1650     2      159.462      160.019  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1652     2      159.610      160.168  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  1654     2      159.773      160.348  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  1656     2      159.880      160.456  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1657     2      159.935      160.516  SCALED_FEED_CLEAR episode over: A/B = 0.915; 6.0 m driven, not counted
+  1658     2      159.984      160.567  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1659     2      160.040      160.627  SCALED_FEED_CLEAR episode over: A/B = 0.916; 5.8 m driven, not counted
+  1660     2      160.089      160.677  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1661     2      160.139      160.732  SCALED_FEED_CLEAR episode over: A/B = 0.912; 5.8 m driven, not counted
+  1662     2      160.189      160.783  SCALED_FEED       A/B = 0.915 over the last 10.0 m of B; 0.8 m of it not counted
+  1663     2      160.244      160.843  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  1664     2      160.294      160.894  SCALED_FEED       A/B = 0.910 over the last 10.0 m of B; 0.9 m of it not counted
+  1665     2      160.349      160.954  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  1666     2      160.398      161.004  SCALED_FEED       A/B = 0.905 over the last 10.0 m of B; 0.9 m of it not counted
+  1667     2      160.453      161.064  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  1668     2      160.503      161.115  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1669     2      160.558      161.175  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  1670     2      160.607      161.225  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1671     2      160.662      161.285  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  1672     2      160.712      161.336  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1673     2      160.767      161.396  SCALED_FEED_CLEAR episode over: A/B = 0.915; 6.0 m driven, not counted
+  1674     2      160.816      161.447  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  1675     2      160.872      161.507  SCALED_FEED_CLEAR episode over: A/B = 0.916; 5.8 m driven, not counted
+  1677     2      161.024      161.661  SCALED_FEED       A/B = 0.828 over the last 12.5 m of B; 2.1 m of it not counted
+  1681     2      161.332      162.042  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1684     2      161.638      162.350  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  1687     2      161.940      162.725  SCALED_FEED_CLEAR episode over: A/B = 0.806; 75.0 m driven, not counted
+  1690     2      162.249      163.036  SCALED_FEED       A/B = 0.829 over the last 12.6 m of B; 2.1 m of it not counted
+  1694     2      162.557      163.417  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1697     2      162.860      163.722  SCALED_FEED       A/B = 0.844 over the last 12.5 m of B; 1.9 m of it not counted
+  1701     2      163.168      164.103  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1704     2      163.472      164.409  SCALED_FEED       A/B = 0.856 over the last 12.5 m of B; 1.8 m of it not counted
+  1708     2      163.780      164.791  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1711     2      164.086      165.098  SCALED_FEED       A/B = 0.832 over the last 12.5 m of B; 2.1 m of it not counted
+  1715     2      164.394      165.479  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1718     2      164.700      165.788  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  1721     2      165.003      166.163  SCALED_FEED_CLEAR episode over: A/B = 0.807; 75.0 m driven, not counted
+  1725     2      165.314      166.477  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  1728     2      165.617      166.852  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.7 m driven, not counted
+  1731     2      165.924      167.161  SCALED_FEED       A/B = 0.824 over the last 12.5 m of B; 2.2 m of it not counted
+  1734     2      166.226      167.536  SCALED_FEED_CLEAR episode over: A/B = 0.806; 75.0 m driven, not counted
+  1737     2      166.536      167.848  SCALED_FEED       A/B = 0.828 over the last 12.5 m of B; 2.1 m of it not counted
+  1741     2      166.845      168.230  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  1744     2      167.084      168.471  SCALED_FEED       A/B = 0.821 over the last 12.0 m of B; 2.1 m of it not counted
+  1746     2      167.230      168.651  SCALED_FEED_CLEAR episode over: A/B = 0.812; 36.0 m driven, not counted
+  1748     2      167.378      168.801  SCALED_FEED       A/B = 0.821 over the last 12.0 m of B; 2.1 m of it not counted
+  1750     2      167.524      168.981  SCALED_FEED_CLEAR episode over: A/B = 0.812; 36.0 m driven, not counted
+  1752     2      167.671      169.130  SCALED_FEED       A/B = 0.838 over the last 12.0 m of B; 1.9 m of it not counted
+  1754     2      167.823      169.316  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1756     2      167.964      169.459  SCALED_FEED       A/B = 0.846 over the last 12.0 m of B; 1.9 m of it not counted
+  1758     2      168.116      169.645  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1760     2      168.258      169.789  SCALED_FEED       A/B = 0.858 over the last 12.0 m of B; 1.7 m of it not counted
+  1762     2      168.410      169.975  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1764     2      168.551      170.118  SCALED_FEED       A/B = 0.871 over the last 12.0 m of B; 1.6 m of it not counted
+  1766     2      168.703      170.304  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1768     2      168.846      170.449  SCALED_FEED       A/B = 0.858 over the last 12.0 m of B; 1.7 m of it not counted
+  1770     2      168.998      170.635  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1772     2      169.139      170.778  SCALED_FEED       A/B = 0.871 over the last 12.0 m of B; 1.6 m of it not counted
+  1774     2      169.291      170.964  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1776     2      169.434      171.109  SCALED_FEED       A/B = 0.858 over the last 12.0 m of B; 1.7 m of it not counted
+  1778     2      169.586      171.295  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1780     2      169.729      171.440  SCALED_FEED       A/B = 0.833 over the last 12.0 m of B; 2.0 m of it not counted
+  1782     2      169.881      171.626  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  1783     2      169.982      171.728  SCALED_FEED       A/B = 0.835 over the last 10.0 m of B; 1.6 m of it not counted
+  1784     2      170.036      171.793  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  1785     2      170.080      171.839  SCALED_FEED       A/B = 0.825 over the last 10.0 m of B; 1.8 m of it not counted
+  1786     2      170.130      171.899  SCALED_FEED_CLEAR episode over: A/B = 0.829; 12.0 m driven, not counted
+  1787     2      170.178      171.949  SCALED_FEED       A/B = 0.820 over the last 10.0 m of B; 1.8 m of it not counted
+  1788     2      170.228      172.009  SCALED_FEED_CLEAR episode over: A/B = 0.829; 12.0 m driven, not counted
+  1789     2      170.276      172.059  SCALED_FEED       A/B = 0.820 over the last 10.0 m of B; 1.8 m of it not counted
+  1790     2      170.326      172.119  SCALED_FEED_CLEAR episode over: A/B = 0.829; 12.0 m driven, not counted
+  1791     2      170.375      172.170  SCALED_FEED       A/B = 0.800 over the last 10.0 m of B; 2.0 m of it not counted
+  1792     2      170.425      172.230  SCALED_FEED_CLEAR episode over: A/B = 0.829; 12.0 m driven, not counted
+  1793     2      170.473      172.280  SCALED_FEED       A/B = 0.800 over the last 10.0 m of B; 2.0 m of it not counted
+  1794     2      170.524      172.340  SCALED_FEED_CLEAR episode over: A/B = 0.830; 11.9 m driven, not counted
+  1795     2      170.572      172.391  SCALED_FEED       A/B = 0.800 over the last 10.0 m of B; 2.0 m of it not counted
+  1796     2      170.622      172.451  SCALED_FEED_CLEAR episode over: A/B = 0.830; 11.9 m driven, not counted
+  1797     2      170.666      172.496  SCALED_FEED       A/B = 0.870 over the last 10.0 m of B; 1.3 m of it not counted
+  1798     2      170.720      172.561  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  1799     2      170.765      172.607  SCALED_FEED       A/B = 0.855 over the last 10.0 m of B; 1.4 m of it not counted
+  1800     2      170.819      172.672  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  1801     2      170.863      172.717  SCALED_FEED       A/B = 0.855 over the last 10.0 m of B; 1.4 m of it not counted
+  1802     2      170.917      172.782  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  1804     2      171.066      172.934  SCALED_FEED       A/B = 0.708 over the last 12.5 m of B; 3.6 m of it not counted
+  1807     2      171.300      173.315  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1810     2      171.602      173.621  SCALED_FEED       A/B = 0.744 over the last 12.5 m of B; 3.2 m of it not counted
+  1813     2      171.837      174.002  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1816     2      172.140      174.309  SCALED_FEED       A/B = 0.724 over the last 12.5 m of B; 3.5 m of it not counted
+  1819     2      172.375      174.690  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1822     2      172.679      174.999  SCALED_FEED       A/B = 0.632 over the last 12.5 m of B; 4.6 m of it not counted
+  1825     2      172.915      175.380  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1828     2      173.217      175.687  SCALED_FEED       A/B = 0.632 over the last 12.5 m of B; 4.6 m of it not counted
+  1831     2      173.453      176.068  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1834     2      173.754      176.373  SCALED_FEED       A/B = 0.672 over the last 12.5 m of B; 4.1 m of it not counted
+  1837     2      173.989      176.754  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1840     2      174.291      177.059  SCALED_FEED       A/B = 0.704 over the last 12.5 m of B; 3.7 m of it not counted
+  1843     2      174.526      177.441  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1846     2      174.828      177.746  SCALED_FEED       A/B = 0.724 over the last 12.5 m of B; 3.5 m of it not counted
+  1849     2      175.062      178.127  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1852     2      175.365      178.434  SCALED_FEED       A/B = 0.720 over the last 12.5 m of B; 3.5 m of it not counted
+  1855     2      175.600      178.815  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1858     2      175.904      179.123  SCALED_FEED       A/B = 0.656 over the last 12.5 m of B; 4.3 m of it not counted
+  1861     2      176.140      179.505  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  1864     2      176.377      179.747  SCALED_FEED       A/B = 0.608 over the last 12.0 m of B; 4.7 m of it not counted
+  1866     2      176.490      179.927  SCALED_FEED_CLEAR episode over: A/B = 0.625; 72.0 m driven, not counted
+  1868     2      176.635      180.076  SCALED_FEED       A/B = 0.646 over the last 12.0 m of B; 4.2 m of it not counted
+  1870     2      176.753      180.262  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1872     2      176.893      180.406  SCALED_FEED       A/B = 0.629 over the last 12.0 m of B; 4.5 m of it not counted
+  1874     2      177.011      180.592  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1876     2      177.152      180.738  SCALED_FEED       A/B = 0.600 over the last 12.0 m of B; 4.8 m of it not counted
+  1878     2      177.265      180.918  SCALED_FEED_CLEAR episode over: A/B = 0.626; 71.8 m driven, not counted
+  1880     2      177.409      181.066  SCALED_FEED       A/B = 0.621 over the last 12.0 m of B; 4.5 m of it not counted
+  1882     2      177.521      181.246  SCALED_FEED_CLEAR episode over: A/B = 0.625; 72.0 m driven, not counted
+  1884     2      177.664      181.392  SCALED_FEED       A/B = 0.754 over the last 12.0 m of B; 3.0 m of it not counted
+  1886     2      177.781      181.578  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1888     2      177.924      181.724  SCALED_FEED       A/B = 0.696 over the last 12.0 m of B; 3.6 m of it not counted
+  1890     2      178.041      181.910  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1892     2      178.181      182.053  SCALED_FEED       A/B = 0.729 over the last 12.0 m of B; 3.2 m of it not counted
+  1894     2      178.298      182.239  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1896     2      178.440      182.384  SCALED_FEED       A/B = 0.700 over the last 12.0 m of B; 3.6 m of it not counted
+  1898     2      178.557      182.570  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1900     2      178.697      182.714  SCALED_FEED       A/B = 0.708 over the last 12.0 m of B; 3.5 m of it not counted
+  1902     2      178.815      182.900  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  1903     2      178.914      183.002  SCALED_FEED       A/B = 0.730 over the last 10.0 m of B; 2.7 m of it not counted
+  1904     2      178.958      183.067  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1905     2      179.000      183.112  SCALED_FEED       A/B = 0.725 over the last 10.0 m of B; 2.8 m of it not counted
+  1906     2      179.044      183.177  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1907     2      179.086      183.222  SCALED_FEED       A/B = 0.710 over the last 10.0 m of B; 2.9 m of it not counted
+  1908     2      179.130      183.287  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1909     2      179.173      183.333  SCALED_FEED       A/B = 0.700 over the last 10.0 m of B; 3.0 m of it not counted
+  1910     2      179.217      183.398  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1911     2      179.259      183.443  SCALED_FEED       A/B = 0.675 over the last 10.0 m of B; 3.2 m of it not counted
+  1912     2      179.303      183.508  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1913     2      179.345      183.554  SCALED_FEED       A/B = 0.660 over the last 10.0 m of B; 3.4 m of it not counted
+  1914     2      179.390      183.619  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1915     2      179.431      183.664  SCALED_FEED       A/B = 0.655 over the last 10.0 m of B; 3.5 m of it not counted
+  1916     2      179.476      183.729  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1917     2      179.517      183.774  SCALED_FEED       A/B = 0.650 over the last 10.0 m of B; 3.5 m of it not counted
+  1918     2      179.562      183.839  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1919     2      179.603      183.884  SCALED_FEED       A/B = 0.645 over the last 10.0 m of B; 3.5 m of it not counted
+  1920     2      179.648      183.949  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  1921     2      179.690      183.994  SCALED_FEED       A/B = 0.630 over the last 10.0 m of B; 3.7 m of it not counted
+  1922     2      179.730      184.055  SCALED_FEED_CLEAR episode over: A/B = 0.662; 24.0 m driven, not counted
+  1926     2      179.885      184.211  SCALED_FEED       A/B = 0.912 over the last 12.5 m of B; 1.1 m of it not counted
+  1930     2      180.224      184.586  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1934     2      180.539      184.903  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1938     2      180.872      185.272  SCALED_FEED_CLEAR episode over: A/B = 0.902; 37.2 m driven, not counted
+  1942     2      181.186      185.587  SCALED_FEED       A/B = 0.904 over the last 12.5 m of B; 1.2 m of it not counted
+  1946     2      181.525      185.962  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1949     2      181.834      186.273  SCALED_FEED       A/B = 0.916 over the last 12.5 m of B; 1.1 m of it not counted
+  1953     2      182.173      186.648  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1957     2      182.487      186.964  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1961     2      182.826      187.339  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.4 m driven, not counted
+  1965     2      183.139      187.653  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1969     2      183.478      188.028  SCALED_FEED_CLEAR episode over: A/B = 0.904; 37.2 m driven, not counted
+  1972     2      183.786      188.337  SCALED_FEED       A/B = 0.904 over the last 12.5 m of B; 1.2 m of it not counted
+  1976     2      184.125      188.712  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1979     2      184.435      189.024  SCALED_FEED       A/B = 0.912 over the last 12.5 m of B; 1.1 m of it not counted
+  1983     2      184.774      189.399  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1987     2      185.086      189.713  SCALED_FEED       A/B = 0.904 over the last 12.5 m of B; 1.2 m of it not counted
+  1991     2      185.425      190.088  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  1995     2      185.737      190.401  SCALED_FEED       A/B = 0.900 over the last 12.5 m of B; 1.2 m of it not counted
+  1999     2      186.076      190.776  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.4 m driven, not counted
+  2002     2      186.322      191.023  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2004     2      186.485      191.203  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  2006     2      186.635      191.354  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2008     2      186.798      191.534  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.8 m driven, not counted
+  2010     2      186.947      191.684  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2012     2      187.110      191.864  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.8 m driven, not counted
+  2014     2      187.258      192.013  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2016     2      187.421      192.193  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  2018     2      187.570      192.344  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2020     2      187.734      192.524  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.9 m driven, not counted
+  2022     2      187.883      192.674  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2024     2      188.046      192.854  SCALED_FEED_CLEAR episode over: A/B = 0.907; 17.8 m driven, not counted
+  2026     2      188.190      192.999  SCALED_FEED       A/B = 0.921 over the last 12.0 m of B; 0.9 m of it not counted
+  2028     2      188.353      193.179  SCALED_FEED_CLEAR episode over: A/B = 0.906; 18.0 m driven, not counted
+  2030     2      188.508      193.335  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2032     2      188.665      193.509  SCALED_FEED_CLEAR episode over: A/B = 0.905; 17.7 m driven, not counted
+  2034     2      188.815      193.660  SCALED_FEED       A/B = 0.921 over the last 12.0 m of B; 0.9 m of it not counted
+  2036     2      188.978      193.840  SCALED_FEED_CLEAR episode over: A/B = 0.906; 18.0 m driven, not counted
+  2038     2      189.131      193.995  SCALED_FEED       A/B = 0.900 over the last 12.0 m of B; 1.2 m of it not counted
+  2040     2      189.295      194.175  SCALED_FEED_CLEAR episode over: A/B = 0.908; 17.8 m driven, not counted
+  2042     2      189.401      194.283  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  2043     2      189.452      194.338  SCALED_FEED_CLEAR episode over: A/B = 0.912; 5.8 m driven, not counted
+  2044     2      189.505      194.393  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  2045     2      189.556      194.448  SCALED_FEED_CLEAR episode over: A/B = 0.912; 5.8 m driven, not counted
+  2046     2      189.610      194.503  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  2047     2      189.660      194.558  SCALED_FEED_CLEAR episode over: A/B = 0.912; 5.8 m driven, not counted
+  2048     2      189.709      194.608  SCALED_FEED       A/B = 0.920 over the last 10.0 m of B; 0.8 m of it not counted
+  2049     2      189.764      194.668  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2050     2      189.814      194.719  SCALED_FEED       A/B = 0.915 over the last 10.0 m of B; 0.8 m of it not counted
+  2051     2      189.869      194.779  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2052     2      189.918      194.829  SCALED_FEED       A/B = 0.910 over the last 10.0 m of B; 0.9 m of it not counted
+  2053     2      189.973      194.889  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2054     2      190.022      194.939  SCALED_FEED       A/B = 0.910 over the last 10.0 m of B; 0.9 m of it not counted
+  2055     2      190.077      194.999  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2056     2      190.126      195.049  SCALED_FEED       A/B = 0.905 over the last 10.0 m of B; 0.9 m of it not counted
+  2057     2      190.181      195.109  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2058     2      190.231      195.160  SCALED_FEED       A/B = 0.905 over the last 10.0 m of B; 0.9 m of it not counted
+  2059     2      190.286      195.220  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2060     2      190.335      195.270  SCALED_FEED       A/B = 0.900 over the last 10.0 m of B; 1.0 m of it not counted
+  2061     2      190.390      195.330  SCALED_FEED_CLEAR episode over: A/B = 0.915; 6.0 m driven, not counted
+  2063     2      190.542      195.483  SCALED_FEED       A/B = 0.864 over the last 12.5 m of B; 1.7 m of it not counted
+  2067     2      190.850      195.865  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2070     2      191.159      196.176  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2073     2      191.461      196.551  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.8 m driven, not counted
+  2076     2      191.768      196.861  SCALED_FEED       A/B = 0.832 over the last 12.5 m of B; 2.1 m of it not counted
+  2080     2      192.077      197.242  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2083     2      192.383      197.551  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2086     2      192.686      197.926  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.8 m driven, not counted
+  2089     2      192.993      198.235  SCALED_FEED       A/B = 0.836 over the last 12.5 m of B; 2.0 m of it not counted
+  2093     2      193.302      198.617  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2096     2      193.608      198.926  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2099     2      193.911      199.301  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.9 m driven, not counted
+  2103     2      194.221      199.614  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2106     2      194.524      199.989  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.8 m driven, not counted
+  2109     2      194.830      200.296  SCALED_FEED       A/B = 0.860 over the last 12.5 m of B; 1.8 m of it not counted
+  2113     2      195.138      200.678  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2116     2      195.445      200.988  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2119     2      195.748      201.363  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.9 m driven, not counted
+  2123     2      196.059      201.677  SCALED_FEED       A/B = 0.800 over the last 12.5 m of B; 2.5 m of it not counted
+  2126     2      196.362      202.052  SCALED_FEED_CLEAR episode over: A/B = 0.807; 74.7 m driven, not counted
+  2129     2      196.602      202.294  SCALED_FEED       A/B = 0.854 over the last 12.0 m of B; 1.8 m of it not counted
+  2131     2      196.754      202.480  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2133     2      196.897      202.624  SCALED_FEED       A/B = 0.846 over the last 12.0 m of B; 1.9 m of it not counted
+  2135     2      197.048      202.810  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2137     2      197.191      202.956  SCALED_FEED       A/B = 0.825 over the last 12.0 m of B; 2.1 m of it not counted
+  2139     2      197.338      203.136  SCALED_FEED_CLEAR episode over: A/B = 0.812; 36.0 m driven, not counted
+  2141     2      197.485      203.285  SCALED_FEED       A/B = 0.833 over the last 12.0 m of B; 2.0 m of it not counted
+  2143     2      197.637      203.471  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2145     2      197.781      203.617  SCALED_FEED       A/B = 0.804 over the last 12.0 m of B; 2.4 m of it not counted
+  2147     2      197.927      203.797  SCALED_FEED_CLEAR episode over: A/B = 0.812; 36.0 m driven, not counted
+  2149     2      198.076      203.948  SCALED_FEED       A/B = 0.800 over the last 12.0 m of B; 2.4 m of it not counted
+  2151     2      198.222      204.129  SCALED_FEED_CLEAR episode over: A/B = 0.814; 35.7 m driven, not counted
+  2153     2      198.365      204.273  SCALED_FEED       A/B = 0.867 over the last 12.0 m of B; 1.6 m of it not counted
+  2155     2      198.517      204.459  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2157     2      198.660      204.604  SCALED_FEED       A/B = 0.846 over the last 12.0 m of B; 1.9 m of it not counted
+  2159     2      198.812      204.790  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2161     2      198.955      204.935  SCALED_FEED       A/B = 0.829 over the last 12.0 m of B; 2.0 m of it not counted
+  2163     2      199.107      205.121  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2165     2      199.250      205.267  SCALED_FEED       A/B = 0.804 over the last 12.0 m of B; 2.4 m of it not counted
+  2167     2      199.397      205.447  SCALED_FEED_CLEAR episode over: A/B = 0.812; 36.0 m driven, not counted
+  2169     2      199.503      205.555  SCALED_FEED       A/B = 0.800 over the last 10.0 m of B; 2.0 m of it not counted
+  2170     2      199.553      205.615  SCALED_FEED_CLEAR episode over: A/B = 0.829; 11.9 m driven, not counted
+  2171     2      199.602      205.666  SCALED_FEED       A/B = 0.800 over the last 10.0 m of B; 2.0 m of it not counted
+  2172     2      199.652      205.726  SCALED_FEED_CLEAR episode over: A/B = 0.831; 11.8 m driven, not counted
+  2173     2      199.696      205.772  SCALED_FEED       A/B = 0.870 over the last 10.0 m of B; 1.3 m of it not counted
+  2174     2      199.751      205.837  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2175     2      199.795      205.882  SCALED_FEED       A/B = 0.860 over the last 10.0 m of B; 1.4 m of it not counted
+  2176     2      199.849      205.947  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2177     2      199.893      205.992  SCALED_FEED       A/B = 0.860 over the last 10.0 m of B; 1.4 m of it not counted
+  2178     2      199.947      206.057  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2179     2      199.991      206.102  SCALED_FEED       A/B = 0.855 over the last 10.0 m of B; 1.4 m of it not counted
+  2180     2      200.045      206.167  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2181     2      200.089      206.213  SCALED_FEED       A/B = 0.850 over the last 10.0 m of B; 1.5 m of it not counted
+  2182     2      200.143      206.278  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2183     2      200.187      206.323  SCALED_FEED       A/B = 0.850 over the last 10.0 m of B; 1.5 m of it not counted
+  2184     2      200.242      206.388  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2185     2      200.285      206.433  SCALED_FEED       A/B = 0.840 over the last 10.0 m of B; 1.6 m of it not counted
+  2186     2      200.340      206.498  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2187     2      200.384      206.543  SCALED_FEED       A/B = 0.835 over the last 10.0 m of B; 1.6 m of it not counted
+  2188     2      200.438      206.608  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2190     2      200.585      206.759  SCALED_FEED       A/B = 0.712 over the last 12.5 m of B; 3.6 m of it not counted
+  2193     2      200.820      207.140  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2196     2      201.124      207.448  SCALED_FEED       A/B = 0.676 over the last 12.5 m of B; 4.0 m of it not counted
+  2199     2      201.359      207.829  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2202     2      201.662      208.136  SCALED_FEED       A/B = 0.648 over the last 12.5 m of B; 4.4 m of it not counted
+  2205     2      201.897      208.517  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2208     2      202.200      208.825  SCALED_FEED       A/B = 0.606 over the last 12.6 m of B; 5.0 m of it not counted
+  2211     2      202.430      209.200  SCALED_FEED_CLEAR episode over: A/B = 0.613; 150.0 m driven, not counted
+  2214     2      202.735      209.508  SCALED_FEED       A/B = 0.732 over the last 12.5 m of B; 3.4 m of it not counted
+  2217     2      202.970      209.890  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2220     2      203.272      210.195  SCALED_FEED       A/B = 0.768 over the last 12.5 m of B; 2.9 m of it not counted
+  2223     2      203.506      210.576  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2226     2      203.810      210.884  SCALED_FEED       A/B = 0.716 over the last 12.5 m of B; 3.5 m of it not counted
+  2229     2      204.045      211.265  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2232     2      204.347      211.570  SCALED_FEED       A/B = 0.768 over the last 12.5 m of B; 2.9 m of it not counted
+  2235     2      204.581      211.951  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2238     2      204.885      212.258  SCALED_FEED       A/B = 0.740 over the last 12.5 m of B; 3.2 m of it not counted
+  2241     2      205.119      212.639  SCALED_FEED_CLEAR episode over: A/B = 0.619; 150.0 m driven, not counted
+  2244     2      205.425      212.950  SCALED_FEED       A/B = 0.616 over the last 12.5 m of B; 4.8 m of it not counted
+  2247     2      205.655      213.325  SCALED_FEED_CLEAR episode over: A/B = 0.613; 150.0 m driven, not counted
+  2250     2      205.895      213.568  SCALED_FEED       A/B = 0.750 over the last 12.0 m of B; 3.0 m of it not counted
+  2252     2      206.012      213.754  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2254     2      206.153      213.898  SCALED_FEED       A/B = 0.738 over the last 12.0 m of B; 3.1 m of it not counted
+  2256     2      206.270      214.084  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2258     2      206.411      214.227  SCALED_FEED       A/B = 0.754 over the last 12.0 m of B; 3.0 m of it not counted
+  2260     2      206.527      214.413  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2262     2      206.669      214.558  SCALED_FEED       A/B = 0.729 over the last 12.0 m of B; 3.2 m of it not counted
+  2264     2      206.786      214.744  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2266     2      206.928      214.889  SCALED_FEED       A/B = 0.692 over the last 12.0 m of B; 3.7 m of it not counted
+  2268     2      207.045      215.075  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2270     2      207.187      215.221  SCALED_FEED       A/B = 0.633 over the last 12.0 m of B; 4.4 m of it not counted
+  2272     2      207.305      215.407  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2274     2      207.445      215.552  SCALED_FEED       A/B = 0.604 over the last 12.0 m of B; 4.8 m of it not counted
+  2276     2      207.558      215.732  SCALED_FEED_CLEAR episode over: A/B = 0.625; 72.0 m driven, not counted
+  2278     2      207.703      215.881  SCALED_FEED       A/B = 0.629 over the last 12.0 m of B; 4.5 m of it not counted
+  2280     2      207.821      216.067  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2282     2      207.961      216.212  SCALED_FEED       A/B = 0.600 over the last 12.0 m of B; 4.8 m of it not counted
+  2284     2      208.074      216.392  SCALED_FEED_CLEAR episode over: A/B = 0.625; 72.0 m driven, not counted
+  2286     2      208.216      216.537  SCALED_FEED       A/B = 0.762 over the last 12.0 m of B; 2.9 m of it not counted
+  2288     2      208.333      216.723  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2290     2      208.436      216.830  SCALED_FEED       A/B = 0.600 over the last 10.0 m of B; 4.0 m of it not counted
+  2291     2      208.476      216.890  SCALED_FEED_CLEAR episode over: A/B = 0.658; 23.9 m driven, not counted
+  2292     2      208.522      216.941  SCALED_FEED       A/B = 0.600 over the last 10.0 m of B; 4.0 m of it not counted
+  2293     2      208.563      217.001  SCALED_FEED_CLEAR episode over: A/B = 0.660; 23.8 m driven, not counted
+  2294     2      208.606      217.046  SCALED_FEED       A/B = 0.770 over the last 10.0 m of B; 2.3 m of it not counted
+  2295     2      208.649      217.111  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2296     2      208.692      217.156  SCALED_FEED       A/B = 0.745 over the last 10.0 m of B; 2.5 m of it not counted
+  2297     2      208.735      217.221  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2298     2      208.778      217.267  SCALED_FEED       A/B = 0.735 over the last 10.0 m of B; 2.6 m of it not counted
+  2299     2      208.822      217.332  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2300     2      208.864      217.377  SCALED_FEED       A/B = 0.725 over the last 10.0 m of B; 2.8 m of it not counted
+  2301     2      208.909      217.443  SCALED_FEED_CLEAR episode over: A/B = 0.684; 24.0 m driven, not counted
+  2302     2      208.951      217.489  SCALED_FEED       A/B = 0.650 over the last 10.0 m of B; 3.5 m of it not counted
+  2303     2      208.996      217.554  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2304     2      209.037      217.599  SCALED_FEED       A/B = 0.640 over the last 10.0 m of B; 3.6 m of it not counted
+  2305     2      209.082      217.664  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2306     2      209.124      217.710  SCALED_FEED       A/B = 0.620 over the last 10.0 m of B; 3.8 m of it not counted
+  2307     2      209.164      217.770  SCALED_FEED_CLEAR episode over: A/B = 0.657; 24.0 m driven, not counted
+  2308     2      209.210      217.820  SCALED_FEED       A/B = 0.605 over the last 10.0 m of B; 4.0 m of it not counted
+  2309     2      209.250      217.880  SCALED_FEED_CLEAR episode over: A/B = 0.657; 24.0 m driven, not counted
+  2511     2      227.270      235.900  SHUTDOWN          
+  2512     2      227.270      235.900  GAP               notary restart, 12779.0 ms
+  2513     2      227.270      235.900  RESUME            after notary restart
+  2516     2      227.409      236.041  SCALED_FEED       A/B = 0.917 over the last 18.8 m of B; 1.6 m of it not counted
+  2520     2      227.742      236.409  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  2524     2      228.055      236.724  SCALED_FEED       A/B = 0.939 over the last 18.8 m of B; 1.1 m of it not counted
+  2528     2      228.394      237.099  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2532     2      228.706      237.413  SCALED_FEED       A/B = 0.931 over the last 18.8 m of B; 1.3 m of it not counted
+  2536     2      229.045      237.788  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2540     2      229.357      238.101  SCALED_FEED       A/B = 0.928 over the last 18.8 m of B; 1.4 m of it not counted
+  2544     2      229.696      238.476  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2547     2      230.004      238.785  SCALED_FEED       A/B = 0.947 over the last 18.8 m of B; 1.0 m of it not counted
+  2551     2      230.343      239.160  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2555     2      230.659      239.478  SCALED_FEED       A/B = 0.917 over the last 18.8 m of B; 1.6 m of it not counted
+  2559     2      230.998      239.853  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2562     2      231.307      240.163  SCALED_FEED       A/B = 0.931 over the last 18.8 m of B; 1.3 m of it not counted
+  2566     2      231.645      240.538  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2570     2      231.958      240.852  SCALED_FEED       A/B = 0.923 over the last 18.8 m of B; 1.4 m of it not counted
+  2574     2      232.297      241.227  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2578     2      232.609      241.541  SCALED_FEED       A/B = 0.917 over the last 18.8 m of B; 1.6 m of it not counted
+  2582     2      232.942      241.909  SCALED_FEED_CLEAR episode over: A/B = 0.903; 37.5 m driven, not counted
+  2586     2      233.257      242.226  SCALED_FEED       A/B = 0.928 over the last 18.8 m of B; 1.4 m of it not counted
+  2590     2      233.596      242.601  SCALED_FEED_CLEAR episode over: A/B = 0.905; 37.5 m driven, not counted
+  2593     2      233.841      242.847  SCALED_FEED       A/B = 0.933 over the last 18.0 m of B; 1.2 m of it not counted
+  2595     2      234.004      243.027  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2597     2      234.154      243.178  SCALED_FEED       A/B = 0.931 over the last 18.0 m of B; 1.2 m of it not counted
+  2599     2      234.317      243.358  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2601     2      234.465      243.507  SCALED_FEED       A/B = 0.933 over the last 18.0 m of B; 1.2 m of it not counted
+  2603     2      234.628      243.687  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2605     2      234.777      243.837  SCALED_FEED       A/B = 0.933 over the last 18.0 m of B; 1.2 m of it not counted
+  2607     2      234.940      244.017  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2609     2      235.090      244.169  SCALED_FEED       A/B = 0.925 over the last 18.0 m of B; 1.4 m of it not counted
+  2611     2      235.254      244.349  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2613     2      235.403      244.500  SCALED_FEED       A/B = 0.919 over the last 18.0 m of B; 1.4 m of it not counted
+  2615     2      235.566      244.679  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2617     2      235.711      244.825  SCALED_FEED       A/B = 0.944 over the last 18.0 m of B; 1.0 m of it not counted
+  2619     2      235.874      245.005  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2621     2      236.022      245.154  SCALED_FEED       A/B = 0.947 over the last 18.0 m of B; 0.9 m of it not counted
+  2623     2      236.185      245.334  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2625     2      236.339      245.489  SCALED_FEED       A/B = 0.922 over the last 18.0 m of B; 1.4 m of it not counted
+  2627     2      236.502      245.669  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2629     2      236.651      245.819  SCALED_FEED       A/B = 0.922 over the last 18.0 m of B; 1.4 m of it not counted
+  2631     2      236.814      245.999  SCALED_FEED_CLEAR episode over: A/B = 0.909; 18.0 m driven, not counted
+  2633     2      236.920      246.106  SCALED_FEED       A/B = 0.927 over the last 15.0 m of B; 1.1 m of it not counted
+  2634     2      236.976      246.167  SCALED_FEED_CLEAR episode over: A/B = 0.921; 6.0 m driven, not counted
+  2635     2      237.021      246.213  SCALED_FEED       A/B = 0.947 over the last 15.0 m of B; 0.8 m of it not counted
+  2636     2      237.076      246.273  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2637     2      237.130      246.328  SCALED_FEED       A/B = 0.917 over the last 15.0 m of B; 1.2 m of it not counted
+  2638     2      237.180      246.383  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2639     2      237.229      246.433  SCALED_FEED       A/B = 0.947 over the last 15.0 m of B; 0.8 m of it not counted
+  2640     2      237.284      246.493  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2641     2      237.334      246.543  SCALED_FEED       A/B = 0.947 over the last 15.0 m of B; 0.8 m of it not counted
+  2642     2      237.388      246.603  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2643     2      237.439      246.655  SCALED_FEED       A/B = 0.941 over the last 16.0 m of B; 0.9 m of it not counted
+  2644     2      237.494      246.715  SCALED_FEED_CLEAR episode over: A/B = 0.922; 6.0 m driven, not counted
+  2645     2      237.545      246.767  SCALED_FEED       A/B = 0.923 over the last 15.0 m of B; 1.1 m of it not counted
+  2646     2      237.600      246.827  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2647     2      237.649      246.878  SCALED_FEED       A/B = 0.917 over the last 15.0 m of B; 1.2 m of it not counted
+  2648     2      237.700      246.933  SCALED_FEED_CLEAR episode over: A/B = 0.914; 6.0 m driven, not counted
+  2649     2      237.749      246.983  SCALED_FEED       A/B = 0.943 over the last 15.0 m of B; 0.8 m of it not counted
+  2650     2      237.804      247.043  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2651     2      237.854      247.094  SCALED_FEED       A/B = 0.940 over the last 15.0 m of B; 0.9 m of it not counted
+  2652     2      237.909      247.154  SCALED_FEED_CLEAR episode over: A/B = 0.920; 6.0 m driven, not counted
+  2654     2      238.066      247.313  SCALED_FEED       A/B = 0.861 over the last 18.8 m of B; 2.6 m of it not counted
+  2657     2      238.368      247.688  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2660     2      238.676      247.998  SCALED_FEED       A/B = 0.888 over the last 18.8 m of B; 2.1 m of it not counted
+  2664     2      238.984      248.379  SCALED_FEED_CLEAR episode over: A/B = 0.812; 75.0 m driven, not counted
+  2667     2      239.287      248.684  SCALED_FEED       A/B = 0.899 over the last 18.8 m of B; 1.9 m of it not counted
+  2671     2      239.596      249.066  SCALED_FEED_CLEAR episode over: A/B = 0.812; 75.0 m driven, not counted
+  2674     2      239.900      249.372  SCALED_FEED       A/B = 0.899 over the last 18.8 m of B; 1.9 m of it not counted
+  2678     2      240.208      249.753  SCALED_FEED_CLEAR episode over: A/B = 0.812; 75.0 m driven, not counted
+  2681     2      240.515      250.063  SCALED_FEED       A/B = 0.867 over the last 18.8 m of B; 2.5 m of it not counted
+  2684     2      240.818      250.438  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2687     2      241.127      250.749  SCALED_FEED       A/B = 0.877 over the last 18.8 m of B; 2.3 m of it not counted
+  2690     2      241.429      251.124  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2694     2      241.740      251.437  SCALED_FEED       A/B = 0.872 over the last 18.8 m of B; 2.4 m of it not counted
+  2697     2      242.042      251.812  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2701     2      242.353      252.125  SCALED_FEED       A/B = 0.867 over the last 18.8 m of B; 2.5 m of it not counted
+  2704     2      242.655      252.500  SCALED_FEED_CLEAR episode over: A/B = 0.810; 75.0 m driven, not counted
+  2707     2      242.962      252.809  SCALED_FEED       A/B = 0.907 over the last 18.8 m of B; 1.8 m of it not counted
+  2711     2      243.270      253.190  SCALED_FEED_CLEAR episode over: A/B = 0.812; 75.0 m driven, not counted
+  2714     2      243.576      253.498  SCALED_FEED       A/B = 0.885 over the last 18.8 m of B; 2.1 m of it not counted
+  2718     2      243.885      253.880  SCALED_FEED_CLEAR episode over: A/B = 0.812; 75.0 m driven, not counted
+  2721     2      244.124      254.121  SCALED_FEED       A/B = 0.881 over the last 18.0 m of B; 2.1 m of it not counted
+  2723     2      244.270      254.301  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2725     2      244.417      254.450  SCALED_FEED       A/B = 0.886 over the last 18.0 m of B; 2.0 m of it not counted
+  2727     2      244.569      254.636  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2729     2      244.711      254.780  SCALED_FEED       A/B = 0.886 over the last 18.0 m of B; 2.0 m of it not counted
+  2731     2      244.863      254.966  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2733     2      245.005      255.110  SCALED_FEED       A/B = 0.889 over the last 18.0 m of B; 2.0 m of it not counted
+  2735     2      245.157      255.296  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2737     2      245.300      255.441  SCALED_FEED       A/B = 0.878 over the last 18.0 m of B; 2.2 m of it not counted
+  2739     2      245.446      255.621  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2741     2      245.594      255.771  SCALED_FEED       A/B = 0.883 over the last 18.0 m of B; 2.1 m of it not counted
+  2743     2      245.740      255.951  SCALED_FEED_CLEAR episode over: A/B = 0.818; 36.0 m driven, not counted
+  2745     2      245.887      256.100  SCALED_FEED       A/B = 0.892 over the last 18.0 m of B; 1.9 m of it not counted
+  2747     2      246.039      256.286  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2749     2      246.181      256.430  SCALED_FEED       A/B = 0.889 over the last 18.0 m of B; 2.0 m of it not counted
+  2751     2      246.333      256.616  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2753     2      246.475      256.760  SCALED_FEED       A/B = 0.892 over the last 18.0 m of B; 1.9 m of it not counted
+  2755     2      246.627      256.946  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2757     2      246.768      257.089  SCALED_FEED       A/B = 0.897 over the last 18.0 m of B; 1.9 m of it not counted
+  2759     2      246.920      257.275  SCALED_FEED_CLEAR episode over: A/B = 0.824; 36.0 m driven, not counted
+  2761     2      247.021      257.378  SCALED_FEED       A/B = 0.893 over the last 15.0 m of B; 1.6 m of it not counted
+  2762     2      247.076      257.443  SCALED_FEED_CLEAR episode over: A/B = 0.850; 12.0 m driven, not counted
+  2763     2      247.120      257.488  SCALED_FEED       A/B = 0.890 over the last 15.0 m of B; 1.6 m of it not counted
+  2764     2      247.174      257.553  SCALED_FEED_CLEAR episode over: A/B = 0.850; 12.0 m driven, not counted
+  2765     2      247.218      257.599  SCALED_FEED       A/B = 0.880 over the last 15.0 m of B; 1.8 m of it not counted
+  2766     2      247.268      257.659  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2767     2      247.316      257.709  SCALED_FEED       A/B = 0.880 over the last 15.0 m of B; 1.8 m of it not counted
+  2768     2      247.366      257.769  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2769     2      247.415      257.820  SCALED_FEED       A/B = 0.870 over the last 15.0 m of B; 1.9 m of it not counted
+  2770     2      247.465      257.880  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2771     2      247.513      257.931  SCALED_FEED       A/B = 0.860 over the last 15.0 m of B; 2.1 m of it not counted
+  2772     2      247.564      257.991  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2773     2      247.612      258.041  SCALED_FEED       A/B = 0.857 over the last 15.0 m of B; 2.1 m of it not counted
+  2774     2      247.662      258.101  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2775     2      247.710      258.151  SCALED_FEED       A/B = 0.857 over the last 15.0 m of B; 2.1 m of it not counted
+  2776     2      247.760      258.211  SCALED_FEED_CLEAR episode over: A/B = 0.840; 12.0 m driven, not counted
+  2777     2      247.804      258.257  SCALED_FEED       A/B = 0.910 over the last 15.0 m of B; 1.4 m of it not counted
+  2778     2      247.859      258.322  SCALED_FEED_CLEAR episode over: A/B = 0.850; 12.0 m driven, not counted
+  2779     2      247.903      258.368  SCALED_FEED       A/B = 0.900 over the last 15.0 m of B; 1.5 m of it not counted
+  2780     2      247.958      258.433  SCALED_FEED_CLEAR episode over: A/B = 0.850; 12.0 m driven, not counted
+  2782     2      248.105      258.584  SCALED_FEED       A/B = 0.819 over the last 18.8 m of B; 3.4 m of it not counted
+  2785     2      248.340      258.965  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2788     2      248.643      259.272  SCALED_FEED       A/B = 0.805 over the last 18.8 m of B; 3.6 m of it not counted
+  2791     2      248.878      259.653  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2794     2      249.180      259.958  SCALED_FEED       A/B = 0.827 over the last 18.8 m of B; 3.2 m of it not counted
+  2797     2      249.414      260.339  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2800     2      249.718      260.646  SCALED_FEED       A/B = 0.824 over the last 18.8 m of B; 3.3 m of it not counted
+  2803     2      249.952      261.027  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2806     2      250.256      261.334  SCALED_FEED       A/B = 0.805 over the last 18.8 m of B; 3.6 m of it not counted
+  2809     2      250.490      261.715  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2812     2      250.792      262.020  SCALED_FEED       A/B = 0.835 over the last 18.8 m of B; 3.1 m of it not counted
+  2815     2      251.027      262.402  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2818     2      251.332      262.712  SCALED_FEED       A/B = 0.755 over the last 18.8 m of B; 4.6 m of it not counted
+  2821     2      251.568      263.093  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2824     2      251.869      263.398  SCALED_FEED       A/B = 0.779 over the last 18.8 m of B; 4.2 m of it not counted
+  2827     2      252.104      263.779  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2830     2      252.406      264.086  SCALED_FEED       A/B = 0.771 over the last 18.8 m of B; 4.3 m of it not counted
+  2833     2      252.642      264.467  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2836     2      252.942      264.771  SCALED_FEED       A/B = 0.829 over the last 18.8 m of B; 3.2 m of it not counted
+  2839     2      253.177      265.152  SCALED_FEED_CLEAR episode over: A/B = 0.625; 150.0 m driven, not counted
+  2842     2      253.418      265.398  SCALED_FEED       A/B = 0.722 over the last 18.0 m of B; 5.0 m of it not counted
+  2844     2      253.531      265.578  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2846     2      253.675      265.726  SCALED_FEED       A/B = 0.756 over the last 18.0 m of B; 4.4 m of it not counted
+  2848     2      253.793      265.912  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2850     2      253.930      266.052  SCALED_FEED       A/B = 0.844 over the last 18.0 m of B; 2.8 m of it not counted
+  2852     2      254.047      266.238  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2854     2      254.192      266.388  SCALED_FEED       A/B = 0.722 over the last 18.0 m of B; 5.0 m of it not counted
+  2856     2      254.305      266.568  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2858     2      254.449      266.716  SCALED_FEED       A/B = 0.750 over the last 18.0 m of B; 4.5 m of it not counted
+  2860     2      254.561      266.896  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2862     2      254.706      267.046  SCALED_FEED       A/B = 0.761 over the last 18.0 m of B; 4.3 m of it not counted
+  2864     2      254.825      267.232  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2866     2      254.964      267.375  SCALED_FEED       A/B = 0.783 over the last 18.0 m of B; 3.9 m of it not counted
+  2868     2      255.082      267.561  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2870     2      255.222      267.706  SCALED_FEED       A/B = 0.764 over the last 18.0 m of B; 4.2 m of it not counted
+  2872     2      255.341      267.892  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2874     2      255.481      268.037  SCALED_FEED       A/B = 0.739 over the last 18.0 m of B; 4.7 m of it not counted
+  2876     2      255.594      268.217  SCALED_FEED_CLEAR episode over: A/B = 0.636; 72.0 m driven, not counted
+  2878     2      255.739      268.366  SCALED_FEED       A/B = 0.758 over the last 18.0 m of B; 4.3 m of it not counted
+  2880     2      255.857      268.552  SCALED_FEED_CLEAR episode over: A/B = 0.647; 72.0 m driven, not counted
+  2881     2      255.956      268.655  SCALED_FEED       A/B = 0.747 over the last 15.0 m of B; 3.8 m of it not counted
+  2882     2      255.996      268.715  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2883     2      256.042      268.765  SCALED_FEED       A/B = 0.737 over the last 15.0 m of B; 4.0 m of it not counted
+  2884     2      256.082      268.825  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2885     2      256.128      268.876  SCALED_FEED       A/B = 0.717 over the last 15.0 m of B; 4.2 m of it not counted
+  2886     2      256.169      268.936  SCALED_FEED_CLEAR episode over: A/B = 0.680; 24.0 m driven, not counted
+  2887     2      256.212      268.982  SCALED_FEED       A/B = 0.823 over the last 15.0 m of B; 2.6 m of it not counted
+  2888     2      256.256      269.047  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2889     2      256.298      269.092  SCALED_FEED       A/B = 0.817 over the last 15.0 m of B; 2.8 m of it not counted
+  2890     2      256.342      269.157  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2891     2      256.384      269.202  SCALED_FEED       A/B = 0.807 over the last 15.0 m of B; 2.9 m of it not counted
+  2892     2      256.428      269.267  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2893     2      256.471      269.313  SCALED_FEED       A/B = 0.793 over the last 15.0 m of B; 3.1 m of it not counted
+  2894     2      256.515      269.378  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2895     2      256.557      269.424  SCALED_FEED       A/B = 0.773 over the last 15.0 m of B; 3.4 m of it not counted
+  2896     2      256.602      269.489  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2897     2      256.643      269.534  SCALED_FEED       A/B = 0.773 over the last 15.0 m of B; 3.4 m of it not counted
+  2898     2      256.688      269.599  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  2899     2      256.730      269.644  SCALED_FEED       A/B = 0.757 over the last 15.0 m of B; 3.6 m of it not counted
+  2900     2      256.774      269.709  SCALED_FEED_CLEAR episode over: A/B = 0.700; 24.0 m driven, not counted
+  3078     2      274.790      287.725  SHUTDOWN          
+  3079     3      274.790      287.725  BOOT              clean start after SHUTDOWN at seq 3078
+  3100     4      274.791      287.726  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3099)
+  3106     5      274.793      287.726  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3105)
+  3122     5      274.796      287.726  BLOCKER_SUSPECT   A stopped, B moving; >= 0.3 m driven, not counted
+  3124     5      274.797      287.726  BLOCKER_CLEAR     episode over; 0.2 m driven, not counted
+  3127     6      274.798      287.726  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3126)
+  3131     6      274.798      287.726  BLOCKER_SUSPECT   A stopped, B moving; >= 0.3 m driven, not counted
+  3133     6      274.798      287.727  BLOCKER_CLEAR     episode over; 0.5 m driven, not counted
+  3134     7      274.798      287.727  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3133)
+  3137     7      274.798      287.727  BLOCKER_SUSPECT   A stopped, B moving; >= 0.2 m driven, not counted
+  3138     7      274.798      287.728  BLOCKER_CLEAR     episode over; 1.2 m driven, not counted
+  3139     7      274.798      287.729  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3142     7      274.798      287.729  BLOCKER_CLEAR     episode over; 0.7 m driven, not counted
+  3147     7      274.799      287.730  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3148     7      274.799      287.731  BLOCKER_CLEAR     episode over; 1.9 m driven, not counted
+  3149     7      274.799      287.732  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3154     7      274.799      287.733  BLOCKER_CLEAR     episode over; 1.4 m driven, not counted
+  3155     7      274.800      287.734  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3157     8      274.800      287.735  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3156)
+  3159     8      274.800      287.735  BLOCKER_CLEAR     episode over; 1.2 m driven, not counted
+  3212     8      274.816      287.747  SHUTDOWN          
+  3213     9      274.816      287.747  BOOT              clean start after SHUTDOWN at seq 3212
+  3215     9      274.816      287.748  BLOCKER_SUSPECT   A stopped, B moving; >= 0.3 m driven, not counted
+  3219     9      274.816      287.748  BLOCKER_CLEAR     episode over; 0.9 m driven, not counted
+  3226     9      274.820      287.753  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3234     9      274.820      287.757  BLOCKER_CLEAR     episode over; 4.8 m driven, not counted
+  3236     9      274.822      287.759  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3243     9      274.822      287.762  BLOCKER_CLEAR     episode over; 3.4 m driven, not counted
+  3244     9      274.823      287.763  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3248     9      274.823      287.765  BLOCKER_CLEAR     episode over; 2.5 m driven, not counted
+  3249     9      274.824      287.767  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3250     9      274.824      287.769  BLOCKER_CLEAR     episode over; 2.0 m driven, not counted
+  3252     9      274.826      287.771  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3253     9      274.826      287.773  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3255     9      274.829      287.776  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3257     9      274.829      287.778  BLOCKER_CLEAR     episode over; 2.5 m driven, not counted
+  3259     9      274.830      287.780  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3261     9      274.831      287.783  BLOCKER_CLEAR     episode over; 2.7 m driven, not counted
+  3263     9      274.832      287.785  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3264     9      274.833      287.787  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3266     9      274.835      287.790  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3267     9      274.835      287.791  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3269     9      274.837      287.794  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3270     9      274.837      287.796  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3272     9      274.839      287.798  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3273     9      274.839      287.800  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3275     9      274.841      287.802  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3276     9      274.841      287.804  BLOCKER_CLEAR     episode over; 2.1 m driven, not counted
+  3278     9      274.843      287.806  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3279     9      274.843      287.808  BLOCKER_CLEAR     episode over; 2.0 m driven, not counted
+  3349     9      274.973      287.937  SHUTDOWN          
+  3350     9      274.973      287.937  GAP               notary restart, 136564.3 ms
+  3351     9      274.973      287.937  RESUME            after notary restart
+  3390     9      274.979      287.943  BLOCKER_SUSPECT   A stopped, B moving; >= 0.2 m driven, not counted
+  3391     9      274.979      287.943  BLOCKER_CLEAR     episode over; 0.7 m driven, not counted
+  3396     9      274.981      287.945  SHUTDOWN          
+  3397    10      274.981      287.945  BOOT              clean start after SHUTDOWN at seq 3396
+  3404    11      274.984      287.947  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3403)
+  3405    12      274.984      287.948  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3404)
+  3406    13      274.985      287.948  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3405)
+  3407    14      274.985      287.948  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3406)
+  3408    15      274.985      287.949  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3407)
+  3410    16      274.988      287.951  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3409)
+  3411    17      274.988      287.951  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3410)
+  3412    18      274.988      287.952  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3411)
+  3413    19      274.989      287.952  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3412)
+  3415    20      274.991      287.954  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3414)
+  3419    20      274.993      287.956  SHUTDOWN          
+  3420    21      274.993      287.956  BOOT              clean start after SHUTDOWN at seq 3419
+  3423    21      274.994      287.958  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3424    21      274.994      287.958  BLOCKER_CLEAR     episode over; 0.3 m driven, not counted
+  3431    21      274.997      287.961  BLOCKER_SUSPECT   A stopped, B moving; >= 0.4 m driven, not counted
+  3432    21      274.998      287.962  BLOCKER_CLEAR     episode over; 0.9 m driven, not counted
+  3433    21      274.998      287.962  BLOCKER_SUSPECT   A stopped, B moving; >= 0.2 m driven, not counted
+  3434    21      274.998      287.962  BLOCKER_CLEAR     episode over; 0.2 m driven, not counted
+  3441    21      275.002      287.965  SHUTDOWN          
+  3442    22      275.002      287.965  BOOT              clean start after SHUTDOWN at seq 3441
+  3458    22      275.005      287.966  BLOCKER_SUSPECT   A stopped, B moving; >= 0.3 m driven, not counted
+  3459    22      275.005      287.966  BLOCKER_CLEAR     episode over; 0.3 m driven, not counted
+  3463    22      275.009      287.969  BLOCKER_SUSPECT   A stopped, B moving; >= 0.2 m driven, not counted
+  3464    22      275.009      287.969  BLOCKER_CLEAR     episode over; 0.2 m driven, not counted
+  3507    22      275.064      288.023  SHUTDOWN          
+  3508    22      275.064      288.023  GAP               notary restart, 4644.7 ms
+  3509    22      275.064      288.023  RESUME            after notary restart
+  3522    22      275.080      288.039  SHUTDOWN          
+  3523    23      275.080      288.039  BOOT              clean start after SHUTDOWN at seq 3522
+  3555    23      275.131      288.088  SHUTDOWN          
+  3556    24      275.131      288.088  BOOT              clean start after SHUTDOWN at seq 3555
+  3661    24      275.218      288.175  SHUTDOWN          
+  3662    24      275.218      288.175  GAP               notary restart, 4643.6 ms
+  3663    24      275.219      288.175  RESUME            after notary restart
+  3692    24      275.276      288.225  SENSOR_MISMATCH   A ahead of witness B: A/B = 1.680
+  3705    25      275.292      288.241  POWERLOSS         previous boot ended without SHUTDOWN (last seq 3704)
+  3713    25      275.304      288.253  SHUTDOWN          
+  3714    25      275.304      288.253  GAP               notary restart, 4661.0 ms
+  3715    25      275.305      288.253  RESUME            after notary restart
+  3733    25      275.341      288.269  SENSOR_MISMATCH   A ahead of witness B: A/B = 4294.967
+  3773    25      275.384      288.269  SHUTDOWN          
+  3774    25      275.384      288.269  GAP               notary restart, 4690.9 ms
+  3775    25      275.385      288.269  RESUME            after notary restart
+  3777    25      275.387      288.271  SHUTDOWN          
+  3778    25      275.387      288.271  GAP               notary restart, 4689.1 ms
+  3779    25      275.388      288.272  RESUME            after notary restart
+  3838    25      275.502      288.387  SHUTDOWN          
+  3839    25      275.502      288.387  GAP               notary restart, 4711.0 ms
+  3840    25      275.503      288.387  RESUME            after notary restart
+  3862    25      275.547      288.431  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  3863    25      275.547      288.431  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+  3864    25      275.547      288.431  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3865    25      275.547      288.431  BLOCKER_CLEAR     episode over; 0.6 m driven, not counted
+  3875    25      275.566      288.450  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  3876    25      275.566      288.450  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+  3878    25      275.566      288.450  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3880    25      275.566      288.454  BLOCKER_CLEAR     episode over; 4.5 m driven, not counted
+  3896    25      275.599      288.488  BLOCKER_SUSPECT   A stopped, B moving; >= 0.7 m driven, not counted
+  3897    25      275.599      288.488  SHUTDOWN          
+  3898    25      275.599      288.488  GAP               notary restart, 4731.9 ms
+  3899    25      275.599      288.488  RESUME            after notary restart
+  3900    25      275.599      288.488  SHUTDOWN          
+  3901    25      275.599      288.488  GAP               notary restart, 4737.7 ms
+  3902    25      275.599      288.488  RESUME            after notary restart
+  3903    25      275.599      288.488  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  3904    25      275.599      288.488  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+  3905    25      275.599      288.488  BLOCKER_CLEAR     episode over; 1.2 m driven, not counted
+  3919    25      275.626      288.515  SHUTDOWN          
+  3920    25      275.626      288.515  GAP               notary restart, 4733.9 ms
+  3921    25      275.627      288.515  RESUME            after notary restart
+  3935    25      275.654      288.543  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3936    25      275.654      288.543  SHUTDOWN          
+  3937    25      275.654      288.543  GAP               notary restart, 4749.3 ms
+  3938    25      275.654      288.543  RESUME            after notary restart
+  3939    25      275.655      288.543  BLOCKER_CLEAR     episode over; 0.0 m driven, not counted
+  3944    25      275.659      288.547  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3945    25      275.659      288.547  BLOCKER_CLEAR     episode over; 0.8 m driven, not counted
+  3952    25      275.671      288.559  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  3953    25      275.671      288.559  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+  3954    25      275.671      288.560  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3955    25      275.672      288.560  BLOCKER_CLEAR     episode over; 1.3 m driven, not counted
+  3961    25      275.680      288.569  BLOCKER_SUSPECT   A and B stopped, IMU moving; distance cannot be measured with both feeds silent
+  3962    25      275.680      288.569  BLOCKER_CLEAR     episode over (both feeds were silent: distance not measurable)
+  3963    25      275.680      288.569  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3964    25      275.681      288.570  BLOCKER_CLEAR     episode over; 0.7 m driven, not counted
+  3969    25      275.685      288.574  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  3970    25      275.685      288.575  BLOCKER_CLEAR     episode over; 0.8 m driven, not counted
+  4024    25      275.793      288.681  SHUTDOWN          
+  4025    25      275.793      288.681  GAP               notary restart, 4775.4 ms
+  4026    25      275.793      288.682  RESUME            after notary restart
+  4031    25      275.798      288.685  BLOCKER_SUSPECT   A stopped, B moving; >= 0.5 m driven, not counted
+  4032    25      275.798      288.686  BLOCKER_CLEAR     episode over; 0.5 m driven, not counted
+  4051    25      275.828      288.696  SENSOR_MISMATCH   A ahead of witness B: A/B = 4294.967
+  4295    25      275.840      288.697  SHUTDOWN          
+  4296    25      275.840      288.697  GAP               notary restart, 10245392.1 ms
+  4297    25      275.842      288.698  RESUME            after notary restart
+  4298    25      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  4299    25      275.842      288.698  CONFIG            registry key pinned, fingerprint d5c1f34b1f4841fb
+  4301    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4300 (registry time 1797030157, as reported)
+  4303    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4302 (registry time 1797030457, as reported)
+  4305    25      275.842      288.698  RECEIPT_REJECTED  registry receipt for seq 4304 refused: bad signature
+  4306    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4305 (registry time 1797030782, as reported)
+  4308    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4307 (registry time 1797031082, as reported)
+  4310    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4309 (registry time 1797031383, as reported)
+  4312    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4311 (registry time 1797031683, as reported)
+  4314    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4313 (registry time 1797031983, as reported)
+  4316    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4315 (registry time 1797032284, as reported)
+  4318    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4317 (registry time 1797032584, as reported)
+  4320    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4319 (registry time 1797032884, as reported)
+  4322    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4321 (registry time 1797033185, as reported)
+  4324    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4323 (registry time 1797033485, as reported)
+  4326    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4325 (registry time 1797033786, as reported)
+  4328    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4327 (registry time 1797034087, as reported)
+  4330    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4329 (registry time 1797034388, as reported)
+  4332    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4331 (registry time 1797034688, as reported)
+  4334    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4333 (registry time 1797034989, as reported)
+  4336    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4335 (registry time 1797035290, as reported)
+  4338    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4337 (registry time 1797035590, as reported)
+  4340    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4339 (registry time 1797035891, as reported)
+  4342    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4341 (registry time 1797036191, as reported)
+  4344    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4343 (registry time 1797036493, as reported)
+  4346    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4345 (registry time 1797036793, as reported)
+  4348    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4347 (registry time 1797037094, as reported)
+  4350    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4349 (registry time 1797037394, as reported)
+  4352    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4351 (registry time 1797037695, as reported)
+  4354    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4353 (registry time 1797037995, as reported)
+  4356    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4355 (registry time 1797038295, as reported)
+  4358    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4357 (registry time 1797038596, as reported)
+  4360    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4359 (registry time 1797038896, as reported)
+  4362    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4361 (registry time 1797039197, as reported)
+  4364    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4363 (registry time 1797039497, as reported)
+  4366    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4365 (registry time 1797039798, as reported)
+  4368    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4367 (registry time 1797040098, as reported)
+  4370    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4369 (registry time 1797040399, as reported)
+  4372    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4371 (registry time 1797040699, as reported)
+  4374    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4373 (registry time 1797041001, as reported)
+  4376    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4375 (registry time 1797041301, as reported)
+  4378    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4377 (registry time 1797041602, as reported)
+  4380    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4379 (registry time 1797041903, as reported)
+  4382    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4381 (registry time 1797042204, as reported)
+  4384    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4383 (registry time 1797042504, as reported)
+  4386    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4385 (registry time 1797042805, as reported)
+  4388    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4387 (registry time 1797043105, as reported)
+  4390    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4389 (registry time 1797043405, as reported)
+  4392    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4391 (registry time 1797043706, as reported)
+  4394    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4393 (registry time 1797044006, as reported)
+  4396    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4395 (registry time 1797044307, as reported)
+  4398    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4397 (registry time 1797044607, as reported)
+  4400    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4399 (registry time 1797044908, as reported)
+  4402    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4401 (registry time 1797045208, as reported)
+  4404    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4403 (registry time 1797045509, as reported)
+  4406    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4405 (registry time 1797045810, as reported)
+  4408    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4407 (registry time 1797046110, as reported)
+  4410    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4409 (registry time 1797046410, as reported)
+  4412    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4411 (registry time 1797046711, as reported)
+  4414    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4413 (registry time 1797047011, as reported)
+  4416    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4415 (registry time 1797047311, as reported)
+  4418    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4417 (registry time 1797047612, as reported)
+  4420    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4419 (registry time 1797047912, as reported)
+  4422    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4421 (registry time 1797048213, as reported)
+  4424    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4423 (registry time 1797048513, as reported)
+  4426    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4425 (registry time 1797048814, as reported)
+  4428    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4427 (registry time 1797049114, as reported)
+  4430    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4429 (registry time 1797049415, as reported)
+  4432    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4431 (registry time 1797049715, as reported)
+  4434    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4433 (registry time 1797050015, as reported)
+  4436    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4435 (registry time 1797050316, as reported)
+  4438    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4437 (registry time 1797050616, as reported)
+  4440    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4439 (registry time 1797050917, as reported)
+  4442    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4441 (registry time 1797051217, as reported)
+  4444    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4443 (registry time 1797051518, as reported)
+  4446    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4445 (registry time 1797051818, as reported)
+  4448    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4447 (registry time 1797052119, as reported)
+  4450    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4449 (registry time 1797052419, as reported)
+  4452    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4451 (registry time 1797052720, as reported)
+  4454    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4453 (registry time 1797053021, as reported)
+  4456    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4455 (registry time 1797053321, as reported)
+  4458    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4457 (registry time 1797053622, as reported)
+  4460    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4459 (registry time 1797053922, as reported)
+  4462    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4461 (registry time 1797054223, as reported)
+  4464    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4463 (registry time 1797054524, as reported)
+  4466    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4465 (registry time 1797054824, as reported)
+  4468    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4467 (registry time 1797055124, as reported)
+  4470    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4469 (registry time 1797055426, as reported)
+  4472    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4471 (registry time 1797055726, as reported)
+  4474    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4473 (registry time 1797056027, as reported)
+  4476    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4475 (registry time 1797056328, as reported)
+  4478    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4477 (registry time 1797056628, as reported)
+  4480    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4479 (registry time 1797056929, as reported)
+  4482    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4481 (registry time 1797057230, as reported)
+  4484    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4483 (registry time 1797057530, as reported)
+  4486    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4485 (registry time 1797057831, as reported)
+  4488    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4487 (registry time 1797058131, as reported)
+  4490    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4489 (registry time 1797058432, as reported)
+  4492    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4491 (registry time 1797058732, as reported)
+  4494    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4493 (registry time 1797059033, as reported)
+  4496    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4495 (registry time 1797059334, as reported)
+  4498    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4497 (registry time 1797059635, as reported)
+  4500    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4499 (registry time 1797059935, as reported)
+  4502    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4501 (registry time 1797060235, as reported)
+  4504    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4503 (registry time 1797060536, as reported)
+  4506    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4505 (registry time 1797060836, as reported)
+  4508    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4507 (registry time 1797061137, as reported)
+  4510    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4509 (registry time 1797061437, as reported)
+  4512    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4511 (registry time 1797061738, as reported)
+  4514    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4513 (registry time 1797062038, as reported)
+  4516    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4515 (registry time 1797062339, as reported)
+  4518    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4517 (registry time 1797062639, as reported)
+  4520    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4519 (registry time 1797062940, as reported)
+  4522    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4521 (registry time 1797063240, as reported)
+  4524    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4523 (registry time 1797063541, as reported)
+  4526    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4525 (registry time 1797063842, as reported)
+  4528    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4527 (registry time 1797064142, as reported)
+  4530    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4529 (registry time 1797064442, as reported)
+  4532    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4531 (registry time 1797064743, as reported)
+  4534    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4533 (registry time 1797065043, as reported)
+  4536    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4535 (registry time 1797065343, as reported)
+  4538    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4537 (registry time 1797065644, as reported)
+  4540    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4539 (registry time 1797065945, as reported)
+  4542    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4541 (registry time 1797066245, as reported)
+  4544    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4543 (registry time 1797066546, as reported)
+  4546    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4545 (registry time 1797066846, as reported)
+  4548    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4547 (registry time 1797067146, as reported)
+  4550    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4549 (registry time 1797067447, as reported)
+  4552    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4551 (registry time 1797067747, as reported)
+  4554    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4553 (registry time 1797068048, as reported)
+  4556    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4555 (registry time 1797068348, as reported)
+  4558    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4557 (registry time 1797068649, as reported)
+  4560    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4559 (registry time 1797068949, as reported)
+  4562    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4561 (registry time 1797069250, as reported)
+  4564    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4563 (registry time 1797069550, as reported)
+  4566    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4565 (registry time 1797069851, as reported)
+  4568    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4567 (registry time 1797070152, as reported)
+  4570    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4569 (registry time 1797070452, as reported)
+  4572    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4571 (registry time 1797070753, as reported)
+  4574    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4573 (registry time 1797071053, as reported)
+  4576    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4575 (registry time 1797071354, as reported)
+  4578    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4577 (registry time 1797071654, as reported)
+  4580    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4579 (registry time 1797071955, as reported)
+  4582    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4581 (registry time 1797072255, as reported)
+  4584    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4583 (registry time 1797072556, as reported)
+  4586    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4585 (registry time 1797072856, as reported)
+  4588    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4587 (registry time 1797073156, as reported)
+  4590    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4589 (registry time 1797073457, as reported)
+  4592    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4591 (registry time 1797073757, as reported)
+  4594    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4593 (registry time 1797074057, as reported)
+  4596    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4595 (registry time 1797074358, as reported)
+  4598    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4597 (registry time 1797074658, as reported)
+  4600    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4599 (registry time 1797074959, as reported)
+  4602    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4601 (registry time 1797075259, as reported)
+  4604    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4603 (registry time 1797075560, as reported)
+  4606    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4605 (registry time 1797075860, as reported)
+  4608    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4607 (registry time 1797076160, as reported)
+  4610    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4609 (registry time 1797076461, as reported)
+  4612    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4611 (registry time 1797076761, as reported)
+  4614    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4613 (registry time 1797077062, as reported)
+  4616    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4615 (registry time 1797077362, as reported)
+  4618    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4617 (registry time 1797077663, as reported)
+  4620    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4619 (registry time 1797077963, as reported)
+  4622    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4621 (registry time 1797078264, as reported)
+  4624    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4623 (registry time 1797078565, as reported)
+  4626    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4625 (registry time 1797078865, as reported)
+  4628    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4627 (registry time 1797079166, as reported)
+  4630    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4629 (registry time 1797079466, as reported)
+  4632    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4631 (registry time 1797079766, as reported)
+  4634    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4633 (registry time 1797080067, as reported)
+  4636    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4635 (registry time 1797080367, as reported)
+  4638    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4637 (registry time 1797080667, as reported)
+  4640    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4639 (registry time 1797080968, as reported)
+  4642    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4641 (registry time 1797081268, as reported)
+  4644    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4643 (registry time 1797081568, as reported)
+  4646    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4645 (registry time 1797081869, as reported)
+  4648    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4647 (registry time 1797082169, as reported)
+  4650    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4649 (registry time 1797082470, as reported)
+  4652    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4651 (registry time 1797082770, as reported)
+  4654    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4653 (registry time 1797083071, as reported)
+  4656    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4655 (registry time 1797083371, as reported)
+  4658    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4657 (registry time 1797083672, as reported)
+  4660    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4659 (registry time 1797083972, as reported)
+  4662    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4661 (registry time 1797084273, as reported)
+  4664    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4663 (registry time 1797084573, as reported)
+  4666    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4665 (registry time 1797084874, as reported)
+  4668    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4667 (registry time 1797085174, as reported)
+  4670    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4669 (registry time 1797085475, as reported)
+  4672    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4671 (registry time 1797085775, as reported)
+  4674    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4673 (registry time 1797086076, as reported)
+  4676    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4675 (registry time 1797086376, as reported)
+  4678    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4677 (registry time 1797086677, as reported)
+  4680    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4679 (registry time 1797086977, as reported)
+  4682    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4681 (registry time 1797087278, as reported)
+  4684    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4683 (registry time 1797087578, as reported)
+  4686    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4685 (registry time 1797087879, as reported)
+  4688    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4687 (registry time 1797088180, as reported)
+  4690    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4689 (registry time 1797088480, as reported)
+  4692    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4691 (registry time 1797088780, as reported)
+  4694    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4693 (registry time 1797089081, as reported)
+  4696    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4695 (registry time 1797089381, as reported)
+  4698    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4697 (registry time 1797089682, as reported)
+  4700    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4699 (registry time 1797089982, as reported)
+  4702    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4701 (registry time 1797090283, as reported)
+  4704    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4703 (registry time 1797090583, as reported)
+  4706    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4705 (registry time 1797090883, as reported)
+  4708    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4707 (registry time 1797091184, as reported)
+  4710    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4709 (registry time 1797091484, as reported)
+  4712    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4711 (registry time 1797091785, as reported)
+  4714    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4713 (registry time 1797092085, as reported)
+  4716    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4715 (registry time 1797092385, as reported)
+  4718    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4717 (registry time 1797092686, as reported)
+  4720    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4719 (registry time 1797092987, as reported)
+  4722    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4721 (registry time 1797093287, as reported)
+  4724    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4723 (registry time 1797093587, as reported)
+  4726    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4725 (registry time 1797093888, as reported)
+  4728    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4727 (registry time 1797094188, as reported)
+  4730    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4729 (registry time 1797094490, as reported)
+  4732    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4731 (registry time 1797094790, as reported)
+  4734    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4733 (registry time 1797095091, as reported)
+  4736    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4735 (registry time 1797095391, as reported)
+  4738    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4737 (registry time 1797095692, as reported)
+  4740    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4739 (registry time 1797095992, as reported)
+  4742    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4741 (registry time 1797096293, as reported)
+  4744    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4743 (registry time 1797096593, as reported)
+  4746    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4745 (registry time 1797096893, as reported)
+  4748    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4747 (registry time 1797097194, as reported)
+  4750    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4749 (registry time 1797097495, as reported)
+  4752    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4751 (registry time 1797097795, as reported)
+  4754    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4753 (registry time 1797098096, as reported)
+  4756    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4755 (registry time 1797098397, as reported)
+  4758    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4757 (registry time 1797098697, as reported)
+  4760    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4759 (registry time 1797098998, as reported)
+  4762    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4761 (registry time 1797099299, as reported)
+  4764    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4763 (registry time 1797099599, as reported)
+  4766    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4765 (registry time 1797099899, as reported)
+  4768    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4767 (registry time 1797100200, as reported)
+  4770    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4769 (registry time 1797100500, as reported)
+  4772    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4771 (registry time 1797100800, as reported)
+  4774    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4773 (registry time 1797101101, as reported)
+  4776    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4775 (registry time 1797101401, as reported)
+  4778    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4777 (registry time 1797101702, as reported)
+  4780    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4779 (registry time 1797102003, as reported)
+  4782    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4781 (registry time 1797102303, as reported)
+  4784    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4783 (registry time 1797102604, as reported)
+  4786    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4785 (registry time 1797102904, as reported)
+  4788    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4787 (registry time 1797103205, as reported)
+  4790    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4789 (registry time 1797103505, as reported)
+  4792    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4791 (registry time 1797103806, as reported)
+  4794    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4793 (registry time 1797104106, as reported)
+  4796    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4795 (registry time 1797104407, as reported)
+  4798    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4797 (registry time 1797104710, as reported)
+  4800    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4799 (registry time 1797105010, as reported)
+  4802    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4801 (registry time 1797105311, as reported)
+  4804    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4803 (registry time 1797105611, as reported)
+  4806    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4805 (registry time 1797105912, as reported)
+  4808    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4807 (registry time 1797106212, as reported)
+  4810    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4809 (registry time 1797106512, as reported)
+  4812    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4811 (registry time 1797106813, as reported)
+  4814    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4813 (registry time 1797107113, as reported)
+  4816    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4815 (registry time 1797107413, as reported)
+  4818    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4817 (registry time 1797107714, as reported)
+  4820    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4819 (registry time 1797108014, as reported)
+  4822    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4821 (registry time 1797108315, as reported)
+  4824    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4823 (registry time 1797108615, as reported)
+  4826    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4825 (registry time 1797108916, as reported)
+  4828    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4827 (registry time 1797109216, as reported)
+  4830    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4829 (registry time 1797109517, as reported)
+  4832    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4831 (registry time 1797109817, as reported)
+  4834    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4833 (registry time 1797110117, as reported)
+  4836    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4835 (registry time 1797110418, as reported)
+  4838    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4837 (registry time 1797110718, as reported)
+  4840    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4839 (registry time 1797111019, as reported)
+  4842    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4841 (registry time 1797111319, as reported)
+  4844    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4843 (registry time 1797111620, as reported)
+  4846    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4845 (registry time 1797111921, as reported)
+  4848    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4847 (registry time 1797112221, as reported)
+  4850    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4849 (registry time 1797112521, as reported)
+  4852    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4851 (registry time 1797112823, as reported)
+  4854    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4853 (registry time 1797113123, as reported)
+  4856    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4855 (registry time 1797113424, as reported)
+  4858    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4857 (registry time 1797113725, as reported)
+  4860    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4859 (registry time 1797114025, as reported)
+  4862    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4861 (registry time 1797114326, as reported)
+  4864    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4863 (registry time 1797114626, as reported)
+  4866    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4865 (registry time 1797114927, as reported)
+  4868    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4867 (registry time 1797115227, as reported)
+  4870    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4869 (registry time 1797115528, as reported)
+  4872    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4871 (registry time 1797115829, as reported)
+  4874    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4873 (registry time 1797116129, as reported)
+  4876    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4875 (registry time 1797116429, as reported)
+  4878    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4877 (registry time 1797116730, as reported)
+  4880    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4879 (registry time 1797117030, as reported)
+  4882    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4881 (registry time 1797117331, as reported)
+  4884    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4883 (registry time 1797117631, as reported)
+  4886    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4885 (registry time 1797117932, as reported)
+  4888    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4887 (registry time 1797118232, as reported)
+  4890    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4889 (registry time 1797118533, as reported)
+  4892    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4891 (registry time 1797118833, as reported)
+  4894    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4893 (registry time 1797119133, as reported)
+  4896    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4895 (registry time 1797119434, as reported)
+  4898    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4897 (registry time 1797119734, as reported)
+  4900    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4899 (registry time 1797120035, as reported)
+  4902    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4901 (registry time 1797120335, as reported)
+  4904    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4903 (registry time 1797120636, as reported)
+  4906    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4905 (registry time 1797120936, as reported)
+  4908    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4907 (registry time 1797121236, as reported)
+  4910    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4909 (registry time 1797121537, as reported)
+  4912    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4911 (registry time 1797121837, as reported)
+  4914    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4913 (registry time 1797122137, as reported)
+  4916    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4915 (registry time 1797122438, as reported)
+  4918    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4917 (registry time 1797122739, as reported)
+  4920    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4919 (registry time 1797123039, as reported)
+  4922    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4921 (registry time 1797123339, as reported)
+  4924    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4923 (registry time 1797123640, as reported)
+  4926    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4925 (registry time 1797123942, as reported)
+  4928    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4927 (registry time 1797124243, as reported)
+  4930    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4929 (registry time 1797124544, as reported)
+  4932    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4931 (registry time 1797124844, as reported)
+  4934    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4933 (registry time 1797125145, as reported)
+  4936    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4935 (registry time 1797125445, as reported)
+  4938    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4937 (registry time 1797125746, as reported)
+  4940    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4939 (registry time 1797126046, as reported)
+  4942    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4941 (registry time 1797126347, as reported)
+  4944    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4943 (registry time 1797126647, as reported)
+  4946    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4945 (registry time 1797126947, as reported)
+  4948    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4947 (registry time 1797127248, as reported)
+  4950    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4949 (registry time 1797127548, as reported)
+  4952    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4951 (registry time 1797127849, as reported)
+  4954    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4953 (registry time 1797128150, as reported)
+  4956    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4955 (registry time 1797128451, as reported)
+  4958    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4957 (registry time 1797128751, as reported)
+  4960    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4959 (registry time 1797129051, as reported)
+  4962    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4961 (registry time 1797129352, as reported)
+  4964    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4963 (registry time 1797129652, as reported)
+  4966    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4965 (registry time 1797129953, as reported)
+  4968    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4967 (registry time 1797130253, as reported)
+  4970    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4969 (registry time 1797130553, as reported)
+  4972    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4971 (registry time 1797130854, as reported)
+  4974    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4973 (registry time 1797131154, as reported)
+  4976    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4975 (registry time 1797131455, as reported)
+  4978    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4977 (registry time 1797131755, as reported)
+  4980    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4979 (registry time 1797132056, as reported)
+  4982    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4981 (registry time 1797132356, as reported)
+  4984    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4983 (registry time 1797132657, as reported)
+  4986    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4985 (registry time 1797132957, as reported)
+  4988    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4987 (registry time 1797133257, as reported)
+  4990    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4989 (registry time 1797133558, as reported)
+  4992    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4991 (registry time 1797133858, as reported)
+  4994    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4993 (registry time 1797134159, as reported)
+  4996    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4995 (registry time 1797134460, as reported)
+  4998    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4997 (registry time 1797134760, as reported)
+  5000    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 4999 (registry time 1797135061, as reported)
+  5002    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5001 (registry time 1797135361, as reported)
+  5004    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5003 (registry time 1797135662, as reported)
+  5006    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5005 (registry time 1797135962, as reported)
+  5008    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5007 (registry time 1797136263, as reported)
+  5010    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5009 (registry time 1797136563, as reported)
+  5012    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5011 (registry time 1797136863, as reported)
+  5014    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5013 (registry time 1797137164, as reported)
+  5016    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5015 (registry time 1797137464, as reported)
+  5018    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5017 (registry time 1797137766, as reported)
+  5020    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5019 (registry time 1797138066, as reported)
+  5022    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5021 (registry time 1797138366, as reported)
+  5024    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5023 (registry time 1797138667, as reported)
+  5026    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5025 (registry time 1797138968, as reported)
+  5028    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5027 (registry time 1797139268, as reported)
+  5029    25      275.842      288.698  SHUTDOWN          
+  5030    25      275.842      288.698  GAP               notary restart, 4391.4 ms
+  5031    25      275.842      288.698  RESUME            after notary restart
+  5032    25      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  5033    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5032 (registry time 1797139389, as reported)
+  5034    25      275.842      288.698  SHUTDOWN          
+  5035    25      275.842      288.698  GAP               notary restart, 17950.1 ms
+  5036    25      275.842      288.698  RESUME            after notary restart
+  5037    25      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  5038    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5037 (registry time 1797139596, as reported)
+  5039    25      275.842      288.698  SHUTDOWN          
+  5040    25      275.842      288.698  GAP               notary restart, 122086.2 ms
+  5041    25      275.842      288.698  RESUME            after notary restart
+  5042    25      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  5043    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5042 (registry time 1797139755, as reported)
+  5044    25      275.842      288.698  SHUTDOWN          
+  5045    25      275.842      288.698  GAP               notary restart, 15905.3 ms
+  5046    25      275.842      288.698  RESUME            after notary restart
+  5047    25      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  5048    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5047 (registry time 1797139832, as reported)
+  5050    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5049 (registry time 1797140132, as reported)
+  5052    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5051 (registry time 1797140433, as reported)
+  5054    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5053 (registry time 1797140733, as reported)
+  5056    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5055 (registry time 1797141033, as reported)
+  5058    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5057 (registry time 1797141334, as reported)
+  5060    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5059 (registry time 1797141635, as reported)
+  5062    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5061 (registry time 1797141935, as reported)
+  5064    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5063 (registry time 1797142235, as reported)
+  5066    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5065 (registry time 1797142536, as reported)
+  5068    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5067 (registry time 1797142837, as reported)
+  5070    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5069 (registry time 1797143137, as reported)
+  5072    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5071 (registry time 1797143438, as reported)
+  5074    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5073 (registry time 1797143738, as reported)
+  5076    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5075 (registry time 1797144039, as reported)
+  5078    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5077 (registry time 1797144339, as reported)
+  5080    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5079 (registry time 1797144640, as reported)
+  5082    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5081 (registry time 1797144940, as reported)
+  5084    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5083 (registry time 1797145240, as reported)
+  5086    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5085 (registry time 1797145541, as reported)
+  5088    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5087 (registry time 1797145841, as reported)
+  5090    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5089 (registry time 1797146141, as reported)
+  5092    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5091 (registry time 1797146442, as reported)
+  5094    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5093 (registry time 1797146742, as reported)
+  5096    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5095 (registry time 1797147043, as reported)
+  5098    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5097 (registry time 1797147344, as reported)
+  5100    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5099 (registry time 1797147644, as reported)
+  5102    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5101 (registry time 1797147946, as reported)
+  5104    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5103 (registry time 1797148246, as reported)
+  5106    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5105 (registry time 1797148547, as reported)
+  5108    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5107 (registry time 1797148847, as reported)
+  5110    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5109 (registry time 1797149148, as reported)
+  5112    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5111 (registry time 1797149448, as reported)
+  5114    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5113 (registry time 1797149749, as reported)
+  5116    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5115 (registry time 1797150049, as reported)
+  5118    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5117 (registry time 1797150349, as reported)
+  5120    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5119 (registry time 1797150650, as reported)
+  5122    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5121 (registry time 1797150950, as reported)
+  5124    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5123 (registry time 1797151251, as reported)
+  5126    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5125 (registry time 1797151551, as reported)
+  5128    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5127 (registry time 1797151852, as reported)
+  5130    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5129 (registry time 1797152152, as reported)
+  5132    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5131 (registry time 1797152453, as reported)
+  5134    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5133 (registry time 1797152754, as reported)
+  5136    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5135 (registry time 1797153054, as reported)
+  5138    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5137 (registry time 1797153354, as reported)
+  5140    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5139 (registry time 1797153655, as reported)
+  5142    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5141 (registry time 1797153955, as reported)
+  5144    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5143 (registry time 1797154256, as reported)
+  5146    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5145 (registry time 1797154557, as reported)
+  5148    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5147 (registry time 1797154858, as reported)
+  5150    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5149 (registry time 1797155158, as reported)
+  5152    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5151 (registry time 1797155459, as reported)
+  5154    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5153 (registry time 1797155759, as reported)
+  5156    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5155 (registry time 1797156060, as reported)
+  5158    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5157 (registry time 1797156360, as reported)
+  5160    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5159 (registry time 1797156661, as reported)
+  5162    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5161 (registry time 1797156962, as reported)
+  5164    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5163 (registry time 1797157263, as reported)
+  5166    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5165 (registry time 1797157564, as reported)
+  5168    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5167 (registry time 1797157864, as reported)
+  5170    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5169 (registry time 1797158165, as reported)
+  5172    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5171 (registry time 1797158465, as reported)
+  5174    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5173 (registry time 1797158766, as reported)
+  5176    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5175 (registry time 1797159066, as reported)
+  5178    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5177 (registry time 1797159366, as reported)
+  5180    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5179 (registry time 1797159667, as reported)
+  5182    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5181 (registry time 1797159967, as reported)
+  5184    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5183 (registry time 1797160268, as reported)
+  5186    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5185 (registry time 1797160569, as reported)
+  5188    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5187 (registry time 1797160869, as reported)
+  5190    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5189 (registry time 1797161170, as reported)
+  5192    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5191 (registry time 1797161470, as reported)
+  5194    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5193 (registry time 1797161770, as reported)
+  5196    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5195 (registry time 1797162071, as reported)
+  5198    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5197 (registry time 1797162372, as reported)
+  5200    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5199 (registry time 1797162672, as reported)
+  5202    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5201 (registry time 1797162973, as reported)
+  5204    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5203 (registry time 1797163273, as reported)
+  5206    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5205 (registry time 1797163574, as reported)
+  5208    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5207 (registry time 1797163874, as reported)
+  5210    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5209 (registry time 1797164175, as reported)
+  5212    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5211 (registry time 1797164477, as reported)
+  5214    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5213 (registry time 1797164777, as reported)
+  5216    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5215 (registry time 1797165078, as reported)
+  5218    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5217 (registry time 1797165378, as reported)
+  5220    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5219 (registry time 1797165678, as reported)
+  5222    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5221 (registry time 1797165979, as reported)
+  5224    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5223 (registry time 1797166280, as reported)
+  5226    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5225 (registry time 1797166580, as reported)
+  5228    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5227 (registry time 1797166881, as reported)
+  5230    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5229 (registry time 1797167182, as reported)
+  5232    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5231 (registry time 1797167482, as reported)
+  5234    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5233 (registry time 1797167783, as reported)
+  5236    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5235 (registry time 1797168083, as reported)
+  5238    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5237 (registry time 1797168383, as reported)
+  5240    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5239 (registry time 1797168684, as reported)
+  5242    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5241 (registry time 1797168985, as reported)
+  5244    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5243 (registry time 1797169285, as reported)
+  5246    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5245 (registry time 1797169585, as reported)
+  5248    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5247 (registry time 1797169886, as reported)
+  5250    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5249 (registry time 1797170186, as reported)
+  5252    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5251 (registry time 1797170487, as reported)
+  5254    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5253 (registry time 1797170787, as reported)
+  5256    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5255 (registry time 1797171088, as reported)
+  5258    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5257 (registry time 1797171388, as reported)
+  5260    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5259 (registry time 1797171689, as reported)
+  5262    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5261 (registry time 1797171989, as reported)
+  5264    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5263 (registry time 1797172290, as reported)
+  5266    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5265 (registry time 1797172591, as reported)
+  5268    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5267 (registry time 1797172893, as reported)
+  5270    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5269 (registry time 1797173193, as reported)
+  5272    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5271 (registry time 1797173494, as reported)
+  5274    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5273 (registry time 1797173794, as reported)
+  5276    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5275 (registry time 1797174095, as reported)
+  5278    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5277 (registry time 1797174395, as reported)
+  5280    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5279 (registry time 1797174695, as reported)
+  5282    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5281 (registry time 1797174996, as reported)
+  5284    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5283 (registry time 1797175296, as reported)
+  5286    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5285 (registry time 1797175597, as reported)
+  5288    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5287 (registry time 1797175897, as reported)
+  5290    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5289 (registry time 1797176197, as reported)
+  5292    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5291 (registry time 1797176498, as reported)
+  5294    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5293 (registry time 1797176798, as reported)
+  5296    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5295 (registry time 1797177099, as reported)
+  5298    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5297 (registry time 1797177399, as reported)
+  5300    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5299 (registry time 1797177699, as reported)
+  5302    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5301 (registry time 1797178000, as reported)
+  5304    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5303 (registry time 1797178300, as reported)
+  5306    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5305 (registry time 1797178601, as reported)
+  5308    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5307 (registry time 1797178901, as reported)
+  5310    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5309 (registry time 1797179201, as reported)
+  5312    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5311 (registry time 1797179502, as reported)
+  5314    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5313 (registry time 1797179802, as reported)
+  5316    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5315 (registry time 1797180103, as reported)
+  5318    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5317 (registry time 1797180403, as reported)
+  5320    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5319 (registry time 1797180704, as reported)
+  5322    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5321 (registry time 1797181004, as reported)
+  5324    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5323 (registry time 1797181305, as reported)
+  5326    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5325 (registry time 1797181605, as reported)
+  5328    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5327 (registry time 1797181906, as reported)
+  5330    25      275.842      288.698  ANCHORED          registry acknowledged up to seq 5329 (registry time 1797182206, as reported)
+  5331    26      275.842      288.698  POWERLOSS         previous boot ended without SHUTDOWN (last seq 5330)
+  5332    26      275.842      288.698  CONFIG            resumed by device id (VIN not presented)
+  5333    26      275.842      288.698  ANCHORED          registry acknowledged up to seq 5332 (registry time 1797182416, as reported)
+
+format v2, records 5334, boots 26, odometer 275.842 km
+device 4f3a514f0cd16d1997fefb5d037f471a
+witness B is 12855.9 m ahead of the odometer
+events: ANCHORED 510, BLOCKER_CLEAR 41, BLOCKER_SUSPECT 41, BOOT 7, CONFIG 7, GAP 18, GENESIS 1, POWERLOSS 18, RECEIPT_REJECTED 1, RESUME 18, SCALED_FEED 271, SCALED_FEED_CLEAR 271, SENSOR_MISMATCH 3, SHUTDOWN 25
+key c37c:0c09:fc46:6c26:7625:075d:c007:cdfa (named by GENESIS, not independently trusted)
+CHAIN OK: 5334 records, every link and signature verified
