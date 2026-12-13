@@ -19,7 +19,7 @@ PINNED=examples/registry.pub                          # fingerprint e78a:1a27:..
 PY=~/Projects/clockproof/.venv/bin/python
 REG=~/Projects/clockproof-registry                    # DB: registry.sqlite (DO NOT reset/restore)
 MEDIA=~/Projects/clockproof-media                      # big .img live here, OUTSIDE the repo; never commit
-PROD_SHA=52105fa2425ea20119967884e048d7fd55c68ebeda147787131f13476cae5d0e   # production odo-notary on the Pi
+PROD_SHA=6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2   # production odo-notary on the Pi (reproducible HEAD build; provenance: results/rig/notary-provenance-20261213.md). Retired: 52105fa2...
 # fault binary sha256: see results/rig/step4-faultpull/odo-notary-faultpull.sha256 (verify before staging)
 ```
 
@@ -63,29 +63,48 @@ never overwritten, so a reboot can only ever bring up production.
 
 ## Part A — one controlled pull in the fsync→ANCHORED gap
 
-4A.1  Stage the fault binary (do NOT touch odo-notary) and verify hashes:
+4A.0  **STALE-SCRIPT GAP — do this first (learned 2026-12-13).** `NOTARY_BIN`/`CP_FAULT_PULL`
+and the faultpull entry in the copy loop exist only in the CURRENT `scripts/target/cp-run.sh`.
+An older `~/cp/cp-run.sh` on the Pi silently ignores them and the copy loop never stages the
+fault binary into BIN, so arming falls back to the production notary with NO error. Push the
+current script and confirm it has the Step-4 tokens:
+```
+$SCP scripts/target/cp-run.sh qnxuser@qnxpi.local:cp/cp-run.sh
+PI 'sha256sum ~/cp/cp-run.sh'                        # must equal scripts/target/cp-run.sh (95a68c8d...)
+PI 'grep -c "NOTARY_BIN\|CP_FAULT_PULL\|faultpull" ~/cp/cp-run.sh'   # expect >= 7, not 0
+```
+
+4A.1  Stage the fault binary (do NOT touch odo-notary) and verify hashes. Stage it into BIN
+explicitly too — do not trust the copy loop to do it:
 ```
 $SCP build/aarch64le/odo-notary-faultpull qnxuser@qnxpi.local:cp/
-PI 'sha256sum ~/cp/odo-notary-faultpull ~/cp/odo-notary'
-# expect: odo-notary-faultpull = (the sha in results/rig/step4-faultpull/...),  odo-notary = 52105fa2... (untouched)
+PI 'sudo cp ~/cp/odo-notary-faultpull /data/opt/clockproof/odo-notary-faultpull.new && sudo chmod 755 /data/opt/clockproof/odo-notary-faultpull.new && sudo mv -f /data/opt/clockproof/odo-notary-faultpull.new /data/opt/clockproof/odo-notary-faultpull'
+PI 'sha256sum ~/cp/odo-notary-faultpull /data/opt/clockproof/odo-notary-faultpull ~/cp/odo-notary'
+# expect: both odo-notary-faultpull = (the sha in results/rig/step4-faultpull/...),  odo-notary = $PROD_SHA (untouched)
 ```
 
 4A.2  Launch with the fault notary via NOTARY_BIN, armed, resuming the real chain:
 ```
 PI 'sudo sh ~qnxuser/cp/cp-run.sh stop'
+PI 'sleep 2; sudo pidin -f a_n | grep -iE "odo-(notary|sampler|uplink)" || echo STOPPED'   # confirm a clean stop
 PI "sudo env UPLINK_INTERVAL=10 DEVICE_ID=$DEVICE_ID NOTARY_BIN=/data/opt/clockproof/odo-notary-faultpull CP_FAULT_PULL=1 sh ~qnxuser/cp/cp-run.sh start $MAC_IP >/dev/null 2>&1 &"
-PI 'pidin -F "%N" | grep odo-notary'                 # the running notary is odo-notary-faultpull
+sleep 6
+# VERIFY the running notary is the fault binary by its EXEC PATH (run pidin as root: a non-root
+# pidin over ssh only sees its own processes and will look empty even when services are up):
+PI 'sudo pidin -f a_n | grep -iE "odo-notary"'       # MUST read .../odo-notary-faultpull, not .../odo-notary
 PI "sha256sum /data/opt/clockproof/odo-notary"       # production copy still $PROD_SHA, untouched
 ```
 
-4A.3  Trigger one anchor so the armed notary enters the gap and blocks 30 s:
+4A.3  **This build fires on the FIRST anchor at startup** — not on a manual `odo-ctl checkpoint`.
+So the 30 s "PULL NOW" window opens as soon as the armed notary comes up in 4A.2. Have your hand
+on the plug before you launch. Watch for the window:
 ```
-PI '/data/opt/clockproof/odo-ctl checkpoint'         # non-ANCHORED head -> uplink relays a receipt
-PI 'tail -f /data/var/log/cp-notary.log'             # wait for: "CP_FAULT_PULL armed: ... PULL NOW (holding 30 s)"
+PI 'tail -n 20 /data/var/log/cp-notary.log'          # look for: "CP_FAULT_PULL armed: ... PULL NOW (holding 30 s)"
 ```
 
 4A.4  **YOU:** the instant you see `PULL NOW`, pull the Pi's power. (Miss the 30 s window and it
-logs "30 s elapsed … will not fire again this process" and writes ANCHORED — just redo from 4A.2.)
+logs "30 s elapsed … will not fire again this process" and writes ANCHORED — just redo from 4A.2:
+`stop`, confirm stopped, relaunch armed, be ready.)
 
 4A.5  First post-boot checks, BEFORE starting anything (production integrity + sane clock):
 ```
@@ -93,7 +112,7 @@ TS=$(date +%Y%m%d-%H%M%S); OUT=results/rig/step4-faultpull/pullA-$TS; mkdir -p $
 # YOU: power the Pi back on, wait ~30 s for boot.
 bootcheck $OUT/boot-times.txt                        # clock must read 2026 (item 5)
 PI "sha256sum /data/opt/clockproof/odo-notary"       # MUST equal $PROD_SHA (production, not the fault binary)
-PI 'pidin -F "%N" | grep odo- || echo "nothing auto-started (good)"'
+PI 'sudo pidin -f a_n | grep -iE "odo-(notary|sampler|uplink)" || echo "nothing auto-started (good)"'   # pidin as root
 ```
 
 4A.6  Start PRODUCTION (no CP_FAULT_PULL; default NOTARY_BIN = production odo-notary) and check:
@@ -149,6 +168,17 @@ unmounts the card, prints its name+size, and makes you type "yes".
 ```
 RES=results/rig/step5-rollback-fork-$(date +%Y%m%d-%H%M%S); mkdir -p $RES; mkdir -p $MEDIA
 ```
+
+**PREFLIGHT — run before EVERY boot below, and after EVERY card restore** (restoring an image
+brings back that card's binaries, which could be a stale/wrong build — the Step-4 stale-script
+trap). It sha256s the deployed `cp-run.sh` / `odo-notary` / `odo-uplink` against the pinned
+known-good builds and refuses (exit 1) on any mismatch, writing a report into `$RES`:
+```
+scripts/step5-preflight.sh $RES <label>    # e.g. 5.1-baseline, 5.3-afterRestoreA, 5.5-afterRestoreB
+```
+Pins + how to reproduce `odo-notary`: `results/rig/notary-provenance-20261213.md`. Card A/B are
+imaged with the pinned build already deployed, so the preflight must PASS after each restore;
+a FAIL means the card holds the wrong binary — stop and re-deploy before booting services.
 
 ### 5.1  Clean shutdown, image card A (current state)
 ```
