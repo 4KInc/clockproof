@@ -352,7 +352,7 @@ def closing_panel(host, device, pub, db):
     say("  verdict:            " + vcol + C["b"] + verdict + C["rst"])
     say("  registry key:       " + C["cyan"] + str(fp) + C["rst"])
     say(f"  anchors:            {C['green']}{ok} VERIFIED{C['rst']}  +  {C['grey']}{orph} orphan (harmless){C['rst']}")
-    say(f"  incidents (signed): {C['red'] if rb else C['grey']}ROLLBACK {rb}{C['rst']}   "
+    say(f"  refused uploads:    {C['red'] if rb else C['grey']}ROLLBACK {rb}{C['rst']}   "
         f"{C['red'] if fk else C['grey']}FORK {fk}{C['rst']}")
     say(C["grey"] + f"  (device {device}, bundle {len(anchors)} anchors)" + C["rst"])
 

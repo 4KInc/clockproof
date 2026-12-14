@@ -106,8 +106,8 @@ def print_registry(res, use_colour):
             print(f"registry state as of {when(st['issued_time'])} (unix {st['issued_time']})")
             i = res["incidents"]
             latest = when(i["latest_incident_time"]) if i["latest_incident_time"] else "never"
-            print(f"registry incidents: rollbacks {i['rollback_count']}, forks {i['fork_count']}, "
-                  f"latest incident {latest}")
+            print(f"registry refused uploads: ROLLBACK {i['rollback_count']}, FORK {i['fork_count']} "
+                  f"(latest {latest})")
         print(f"head statement: {st['verdict']}")
 
 

@@ -422,9 +422,10 @@ def render_html(f, explanation=None):
         if inc:
             latest = (dt.datetime.fromtimestamp(inc["latest_incident_time"], dt.timezone.utc)
                       .strftime("%Y-%m-%d %H:%M UTC") if inc["latest_incident_time"] else "never")
-            regi_html += (f'<p>Device incident history: <b>{inc["rollback_count"]} rollback(s)</b>, '
-                          f'<b>{inc["fork_count"]} fork(s)</b>, latest incident {latest}. Shown even when this '
-                          'copy of the history is consistent.</p>')
+            regi_html += (f'<p>Refused uploads (registry): <b>{inc["rollback_count"]} ROLLBACK</b>, '
+                          f'<b>{inc["fork_count"]} FORK</b> (latest {latest}). Counts every refused '
+                          'upload — the device retries on a timer, so one staged attack logs many. '
+                          'Shown even when this copy of the history is consistent.</p>')
     expl = ""
     if explanation:
         if explanation.get("source") == "model":

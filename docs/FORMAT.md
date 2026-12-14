@@ -192,9 +192,9 @@ incident history. A statement file is `S` (120) || `sig` (64) = 184 bytes.
 | 64 | 8 | `km_a_mm` |
 | 72 | 8 | `km_b_mm` |
 | 80 | 8 | `issued_time`, Unix seconds, registry clock |
-| 88 | 4 | `rollback_count`: ROLLBACK decisions logged for this device |
-| 92 | 4 | `fork_count`: FORK decisions logged |
-| 96 | 8 | `latest_incident_time`: time of the latest ROLLBACK, FORK or refused re-enrollment (0 if none) |
+| 88 | 4 | `rollback_count`: number of refused uploads classified ROLLBACK for this device. The registry logs one decision per upload and the device retries on a timer, so a single staged rollback produces many refused uploads — this is an upload count, not an attack count |
+| 92 | 4 | `fork_count`: number of refused uploads classified FORK (same per-upload counting as `rollback_count`) |
+| 96 | 8 | `latest_incident_time`: time of the latest refused upload (ROLLBACK/FORK) or refused re-enrollment (0 if none) |
 | 104 | 16 | `key_id` |
 
 ### Verifier verdicts

@@ -220,8 +220,8 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(f["verdict"], "VERIFIED")
         self.assertEqual(f["receipts"]["incidents"]["rollback_count"], 2)
         h = cert.render_html(f)
-        self.assertIn("2 rollback(s)", h)
-        self.assertIn("1 fork(s)", h)
+        self.assertIn("2 ROLLBACK", h)
+        self.assertIn("1 FORK", h)
 
     def test_plain_certificate_has_no_receipts_section(self):
         f = cert.facts(self.data, now=NOW)

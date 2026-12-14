@@ -492,7 +492,7 @@ class VerifyCliRegistryTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("VERIFIED", p.stdout)
         self.assertIn("registry state as of", p.stdout)
-        self.assertIn("rollbacks 1", p.stdout)
+        self.assertIn("refused uploads: ROLLBACK 1", p.stdout)
         j = subprocess.run(cli + ["--json", "--statement", paths["s.stmt"]], capture_output=True, text=True)
         d = json.loads(j.stdout)
         self.assertEqual(d["overall"], "VERIFIED")
