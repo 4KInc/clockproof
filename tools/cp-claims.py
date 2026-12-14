@@ -9,12 +9,13 @@ file behind it, so a document that drifts from its data -- or data replaced by a
 re-run -- fails `make host-test`. Numbers stated without a results file are
 listed in UNBACKED with where they were recorded; they are not checked.
 
-Coverage so far: Step 5 (full card-image rollback / fork / restore) and the
-pinned registry fingerprint, all recomputed from
-results/rig/step5-rollback-fork-20261213-115918/ and examples/registry.pub.
-The M-series rig figures (M5/M6/M7/M9, the M6 IMU) have results files too; they
-are a documented follow-up and are listed under NOT_YET_RECOMPUTED, not checked.
+Coverage: Step 5 (full card-image rollback / fork / restore), the pinned
+registry fingerprint, and the M-series rig milestones (M5 blocker switch, M6
+both-feeds IMU rule, M7 power pull, M9 scaled feed) — every figure recomputed
+from its results file (the signed chains, the rig report tables, the IMU
+recordings README) and checked against the README.
 """
+import glob
 import json
 import os
 import re
@@ -37,11 +38,21 @@ def load_json(f):
         return json.load(h)
 
 
-def export_head(f):
-    """Parse a raw chain export; return (record count, head record)."""
+def export_recs(f):
+    """Parse a chain export file; return the full list of parsed records."""
     _, recs = cc.split_export(open(rpath(f), "rb").read())
-    rs = [cc.parse(r) for r in recs]
+    return [cc.parse(r) for r in recs]
+
+
+def export_head(f):
+    """Parse a chain export; return (record count, head record)."""
+    rs = export_recs(f)
     return len(rs), rs[-1]
+
+
+def table_rows(path, pattern):
+    """Return the regex matches for every line of a report table matching pattern."""
+    return [m for m in (re.match(pattern, ln) for ln in open(rpath(path))) if m]
 
 
 # (document, claim, results file(s), the exact text the document must contain)
@@ -96,6 +107,60 @@ for f in ("rollback-verdict.json", "fork-verdict.json", "5.5-resumed-verdict.jso
     got = ((load_json(f"{STEP5}/{f}").get("receipts") or {}).get("pinned_fingerprint"))
     assert got == FP, f"{f} pinned_fingerprint {got} != recomputed {FP}"
 
+# ---- M-series rig milestones, recomputed from their results files ----
+M5, M6F, M6R = "results/rig/m5-20261209-195257", "results/rig/m6-20261210-fires", "results/rig/m6-20261210-recordings"
+M7, M9 = "results/rig/m7-20261209-232958", "results/rig/m9-20261208-233001"
+
+# M5 — blocker switch: trial table (trial seq latency a-tick-ms b-ticks mm result)
+m5 = table_rows(f"{M5}/report.txt", r"\s*(\d+)\s+\d+\s+([\d.]+)\s+\S+\s+\d+\s+\d+\s+(PASS|FAIL)")
+assert m5, "M5 trial rows not parsed"
+m5_lat = [float(m.group(2)) for m in m5]
+m5_pass = sum(1 for m in m5 if m.group(3) == "PASS")
+claim("README.md", "M5 blocker-switch trials", f"{M5}/report.txt", f"{m5_pass}/{len(m5)} trials")
+claim("README.md", "M5 blocker latency range", f"{M5}/report.txt", f"latency {min(m5_lat):.2f}-{max(m5_lat):.2f} s")
+m5t = re.search(r"A (\d+) ticks, B (\d+) ticks", open(rpath(f"{M5}/report.txt")).read())
+assert m5t and m5t.group(1) == m5t.group(2), "M5 normal-leg A/B ticks missing or unequal"
+claim("README.md", "M5 normal-leg ticks", f"{M5}/report.txt", f"A = B = {int(m5t.group(1)):,} ticks")
+
+# M6 — both-feeds IMU rule: chain figures recomputed from the signed chain, model metrics from the recordings README
+m6recs = export_recs(f"{M6F}/chain.bin")
+m6_bs2 = sum(1 for r in m6recs if r["name"] == "BLOCKER_SUSPECT" and r["aux"] == 2)
+claim("README.md", "M6 signed chain length", f"{M6F}/chain.bin", f"{len(m6recs):,} records")
+claim("README.md", "M6 both-feeds fires", f"{M6F}/chain.bin", f"{m6_bs2} `BLOCKER_SUSPECT{{2}}`")
+m6meta = open(rpath(f"{M6R}/README.txt")).read()
+m6_acc = re.search(r"accuracy (0\.\d+)", m6meta).group(1)
+m6_bad, m6_tot = re.search(r"(\d+)/(\d+) still", m6meta).groups()
+claim("README.md", "M6 held-out accuracy", f"{M6R}/README.txt", f"held-out accuracy {m6_acc}")
+claim("README.md", "M6 still-window false positives", f"{M6R}/README.txt", f"{m6_bad} of {m6_tot} still windows")
+nc = {p: len(glob.glob(os.path.join(ROOT, M6R, f"{p}-*.csv"))) for p in ("motor", "still", "tapped", "carried")}
+claim("README.md", "M6 training recordings", M6R, f"{nc['motor']} motor, {nc['still']} still, {nc['tapped']} tapped, {nc['carried']} carried")
+
+# M7 — power pull: pull table (pull reported durable powerloss loss-m allowed-m speed result)
+m7 = table_rows(f"{M7}/report.txt", r"\s*(\d+)\s+\d+\s+\d+\s+\d+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+(PASS|FAIL)")
+assert m7, "M7 pull rows not parsed"
+m7_loss = [float(m.group(2)) for m in m7]
+m7_pass = sum(1 for m in m7 if m.group(3) == "PASS")
+claim("README.md", "M7 power-pull count", f"{M7}/report.txt", f"{len(m7)} hard USB-C power pulls")
+claim("README.md", "M7 metres-lost range", f"{M7}/report.txt", f"metres lost {min(m7_loss):.2f}-{max(m7_loss):.2f} m")
+claim("README.md", "M7 pulls passed", f"{M7}/report.txt", f"{m7_pass}/{len(m7)}")
+
+# M9 — scaled feed: setting table (k hz runs det latency-lo-hi ratio not-counted-mm ...)
+m9 = table_rows(f"{M9}/report.txt", r"(k[\d.]+)\s+hz\d+\s+\d+\s+(\d+/\d+)\s+([\d.]+)-([\d.]+)\s+[\d.]+\s+\+-([\d.]+) mm")
+assert m9, "M9 setting rows not parsed"
+assert all(m.group(2) == "10/10" for m in m9), "M9: not every setting is 10/10"
+assert all(float(m.group(5)) == 0.0 for m in m9), "M9: a setting counted non-zero metres"
+m9_ks = []
+for m in m9:
+    k = m.group(1)[1:]
+    if k not in m9_ks:
+        m9_ks.append(k)
+m9_lo = min(float(m.group(3)) for m in m9)
+m9_hi = max(float(m.group(4)) for m in m9)
+claim("README.md", "M9 scaled-feed ratios", f"{M9}/report.txt", "/".join(m9_ks))
+claim("README.md", "M9 per-setting detection", f"{M9}/report.txt", "10/10 per setting")
+claim("README.md", "M9 detection latency range", f"{M9}/report.txt", f"latency {m9_lo:.2f}-{m9_hi:.2f} s")
+claim("README.md", "M9 metres not counted", f"{M9}/report.txt", "±0 mm")
+
 # Stated, with no results file behind them (where each was recorded):
 UNBACKED = [
     ("README.md", "card B's head record sha256 at imaging time",
@@ -104,12 +169,7 @@ UNBACKED = [
 ]
 
 # Have results files but not recomputed here yet (documented follow-up, not checked):
-NOT_YET_RECOMPUTED = [
-    ("M5 blocker switch", "results/rig/m5-20261209-195257/report.txt"),
-    ("M6 both-feeds IMU", "results/rig/m6-20261210-fires/report.txt"),
-    ("M7 power pull", "results/rig/m7-20261209-232958/report.txt"),
-    ("M9 scaled feed", "results/rig/m9-20261208-233001/report.txt"),
-]
+NOT_YET_RECOMPUTED = []
 
 
 def main():
