@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="1120" height="420" rx="14" fill="#16181d"/>
+<text x="40" y="52" fill="#ececec" font-size="23" font-weight="650">Clockproof — tamper, caught and recovered</text>
+<text x="40" y="80" fill="#9ba1ac" font-size="14">Full card-image restore on the Pi 5 at 275.842 km. Every label from results/step5-rollback-fork-20261213-115918/.</text>
+<line x1="90" y1="150" x2="1030" y2="150" stroke="#3a3f4a" stroke-width="3"/>
+<circle cx="90" cy="150" r="9" fill="#4f9bf0" stroke="#16181d" stroke-width="3"/>
+<text x="90" y="124" fill="#4f9bf0" font-size="15" font-weight="650" text-anchor="middle">Anchored</text>
+<text x="90" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">card B · head 5422</text>
+<text x="90" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">registry anchor 5420</text>
+<line x1="90" y1="150" x2="278" y2="150" stroke="#d28e05" stroke-width="3"/>
+<circle cx="278" cy="150" r="9" fill="#d28e05" stroke="#16181d" stroke-width="3"/>
+<text x="278" y="124" fill="#d28e05" font-size="15" font-weight="650" text-anchor="middle">Restore card A</text>
+<text x="278" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">older image · head 5386</text>
+<text x="278" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">card swapped in</text>
+<line x1="278" y1="150" x2="466" y2="150" stroke="#e5484d" stroke-width="3"/>
+<circle cx="466" cy="150" r="9" fill="#e5484d" stroke="#16181d" stroke-width="3"/>
+<text x="466" y="124" fill="#e5484d" font-size="15" font-weight="650" text-anchor="middle">ROLLBACK</text>
+<text x="466" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">head 5388 behind</text>
+<text x="466" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">anchor 5420</text>
+<line x1="466" y1="150" x2="654" y2="150" stroke="#d28e05" stroke-width="3"/>
+<circle cx="654" cy="150" r="9" fill="#d28e05" stroke="#16181d" stroke-width="3"/>
+<text x="654" y="124" fill="#d28e05" font-size="15" font-weight="650" text-anchor="middle">Drive past</text>
+<text x="654" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">wheel turn · 2nd witness</text>
+<text x="654" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">head → 5421</text>
+<line x1="654" y1="150" x2="842" y2="150" stroke="#e5484d" stroke-width="3"/>
+<circle cx="842" cy="150" r="9" fill="#e5484d" stroke="#16181d" stroke-width="3"/>
+<text x="842" y="124" fill="#e5484d" font-size="15" font-weight="650" text-anchor="middle">FORK</text>
+<text x="842" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">seq 5421 ≠ anchor 5420</text>
+<text x="842" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">CHAIN OK 5,435, still rejected</text>
+<line x1="842" y1="150" x2="1030" y2="150" stroke="#30a46c" stroke-width="3"/>
+<circle cx="1030" cy="150" r="9" fill="#30a46c" stroke="#16181d" stroke-width="3"/>
+<text x="1030" y="124" fill="#30a46c" font-size="15" font-weight="650" text-anchor="middle">VERIFIED</text>
+<text x="1030" y="184" fill="#ececec" font-size="12.5" text-anchor="middle">restore card B</text>
+<text x="1030" y="202" fill="#9ba1ac" font-size="12" text-anchor="middle">anchor → 5424</text>
+<rect x="40" y="328" width="1040" height="64" rx="10" fill="#1e2128"/>
+<text x="64" y="354" fill="#9ba1ac" font-size="11" text-transform="uppercase">refused uploads</text>
+<text x="64" y="376" fill="#e5484d" font-size="13.5" font-weight="600">74 ROLLBACK · 20 FORK</text>
+<text x="395" y="354" fill="#9ba1ac" font-size="11" text-transform="uppercase">the registry remembers</text>
+<text x="395" y="376" fill="#9ba1ac" font-size="13.5" font-weight="600">after recovery, incident counts persist</text>
+<text x="725" y="354" fill="#9ba1ac" font-size="11" text-transform="uppercase">pinned registry key</text>
+<text x="725" y="376" fill="#30a46c" font-size="13.5" font-weight="600">e78a:1a27:608c:3761:2214:3ff2:1f75:704d</text>
+<text x="1080" y="406" fill="#9ba1ac" font-size="10.5" text-anchor="end">device 4f3a514f… · Pi 5 · QNX 8.0</text>
+</svg>
