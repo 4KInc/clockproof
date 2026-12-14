@@ -1,0 +1,9 @@
+# GitHub Linguist — keep the language bar reflecting the source we wrote.
+
+# Monocypher is a vendored third-party dependency, not our code.
+third_party/** linguist-vendored=true
+
+# The certificates and figures under results/ are generated artifacts, not source
+# (the generated HTML was what inflated the bar to ~49% "HTML").
+results/**/*.html linguist-generated=true
+results/**/*.svg  linguist-generated=true
