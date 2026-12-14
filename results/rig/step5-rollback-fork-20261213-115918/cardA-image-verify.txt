@@ -1,0 +1,9 @@
+card A image — 2026-12-13 14:13:33
+source disk : /dev/disk10 (Built In SDXC Reader, Secure Digital)
+image       : ~/Projects/clockproof-media/cardA.img  (OUTSIDE the repo; never committed)
+size        : 62599987200 bytes == card size (exact match)
+dd          : 14925+0 records, 62599987200 bytes @ ~85.2 MB/s, 734.6 s (from card-guard read)
+MBR         : boot sig 55 aa; part0 type 0x0C FAT32 (lba 4, 1638400 sec);
+              part1 type 0xB2 (lba 1638404, 20971520 sec); part2 type 0xB3 (lba 22609924, 65536000 sec); part3 empty
+chain state : pre-anchor snapshot (SHUTDOWN signed at seq 5386)
+sha256      : see cardA.img.sha256 (computed in background)

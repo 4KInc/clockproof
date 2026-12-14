@@ -1,0 +1,9 @@
+card B image — 2026-12-13 15:09:34
+source disk : /dev/disk10 (Built In SDXC Reader, Secure Digital) — SAME physical card as A
+image       : ~/Projects/clockproof-media/cardB.img  (OUTSIDE the repo; never committed)
+size        : 62599987200 bytes == card size (exact; EXPECT_BYTES pinned)
+dd          : 14925+0 records, 62599987200 bytes @ ~85.0 MB/s, 736.9 s
+MBR         : boot sig 55 aa; 0x0C FAT32 + 0xB2 + 0xB3 + empty (same layout as A)
+chain state : AHEAD of A — head seq 5422 SHUTDOWN (A was 5386 SHUTDOWN); 275.842 km
+note        : 0xB2 (QNX system partition) identical to A; the chain change is in 0xB3 (/data)
+sha256      : see cardB.img.sha256 (computed in background; differs from cardA)

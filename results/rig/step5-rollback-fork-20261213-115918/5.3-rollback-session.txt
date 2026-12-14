@@ -1,0 +1,10 @@
+boot banner at line 32759 of 32764
+--- all lines from this boot onward ---
+2026-12-13T23:54:28 odo-uplink: registry 192.168.1.249:47210, every 10 s, chain /dev/odo/chain
+2026-12-13T23:54:28 odo-uplink: sent seq 5388..5388: ROLLBACK, anchored seq 5420: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T23:54:38 odo-uplink: sent seq 5388..5388: ROLLBACK, anchored seq 5420: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T23:54:48 odo-uplink: sent seq 5388..5388: ROLLBACK, anchored seq 5420: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T23:54:58 odo-uplink: sent seq 5388..5388: ROLLBACK, anchored seq 5420: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T23:55:08 odo-uplink: sent seq 5388..5388: ROLLBACK, anchored seq 5420: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+--- ANCHORED-signed lines strictly after boot banner ---
+(none)

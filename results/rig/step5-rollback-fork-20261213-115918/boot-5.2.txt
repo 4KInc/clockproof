@@ -1,0 +1,8 @@
+5.2 boot — 2026-12-13 14:36:23
+clock (Pi)   : Sun Dec 13 2026 ~20:18 UTC (sane, 2026 — date check PASS)
+preflight    : PASS (odo-notary/odo-uplink/cp-run.sh all == pinned 6d845dba build) — preflight-report-5.2-boot-cardA-*.txt
+resume       : CHAIN OK 5402 records; boot 27 (new boot); 275.842 km held; COUNTER_RESET 0;
+               every CONFIG is resumed-by-id / registry-key (NO calibration change); registry OK (no ROLLBACK/FORK)
+anchors (5.2): 4x odo-ctl checkpoint -> head 5411->5419, registry anchor 5410->5418, km 275.842 held, all OK
+cp-view.py   : live dry-run on current chain (all 3 sources green: status, poll event stream, closing cert VERIFIED)
+next         : clean stop (SHUTDOWN), image card B (ahead of A)

@@ -1,0 +1,15 @@
+Step 5 preflight (5.2-boot-cardA) 2026-12-13T20:18:20Z
+Pi: qnxuser@qnxpi.local   pins: results/rig/notary-provenance-20261213.md
+--- raw ---
+6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2  /data/opt/clockproof/odo-notary
+ed897f33ddc33c5be9fb7284e06b5a35441b77247941f9ce81b10899feb65660  /data/opt/clockproof/odo-uplink
+6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2  /data/home/qnxuser/cp/odo-notary
+ed897f33ddc33c5be9fb7284e06b5a35441b77247941f9ce81b10899feb65660  /data/home/qnxuser/cp/odo-uplink
+95a68c8d1a2405b55ca20cb9481547e04627c4ca4bebdfe2bc86c0eb3be7f51a  /data/home/qnxuser/cp/cp-run.sh
+--- checks ---
+OK    /data/opt/clockproof/odo-notary = 6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2
+OK    /data/opt/clockproof/odo-uplink = ed897f33ddc33c5be9fb7284e06b5a35441b77247941f9ce81b10899feb65660
+OK    /data/home/qnxuser/cp/odo-notary = 6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2
+OK    /data/home/qnxuser/cp/odo-uplink = ed897f33ddc33c5be9fb7284e06b5a35441b77247941f9ce81b10899feb65660
+OK    /data/home/qnxuser/cp/cp-run.sh = 95a68c8d1a2405b55ca20cb9481547e04627c4ca4bebdfe2bc86c0eb3be7f51a
+PREFLIGHT PASS

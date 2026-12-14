@@ -1,0 +1,6 @@
+card-guard dry-run — 2026-12-13 14:08:05
+EXPECT_SD_BYTES=62599987200 (±1%)   SD_NAME='Built In SDXC Reader'
+disk      verdict  reason
+disk0     REFUSE   internal Mac disk (disk0/disk1)
+disk1     REFUSE   internal Mac disk (disk0/disk1)
+disk10    ACCEPT   passes all checks

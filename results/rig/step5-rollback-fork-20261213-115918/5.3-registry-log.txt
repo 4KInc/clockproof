@@ -1,0 +1,3 @@
+2026-12-13T17:55:48 4f3a514f0cd16d1997fefb5d037f471a ROLLBACK: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T17:55:58 4f3a514f0cd16d1997fefb5d037f471a ROLLBACK: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
+2026-12-13T17:56:08 4f3a514f0cd16d1997fefb5d037f471a ROLLBACK: head seq 5388 at 275.842 km is behind the anchor seq 5420 at 275.842 km
