@@ -118,6 +118,7 @@ host-test: build/host/test_chain build/host/test_tick build/host/test_notary bui
 	$(PY) tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --no-colour
 	! $(PY) tools/cp-verify.py build/host/demo.bin build/host/demo/key.pub --tamper-demo --no-colour
 	$(PY) -m unittest discover -s tools -p 'test_*.py' -v
+	$(PY) tools/cp-claims.py
 
 clean:
 	rm -rf build
