@@ -112,3 +112,27 @@ image back, boot. Steps 5 and 6 are identical.
   TPM); on this demonstrator it is a file readable only by `cpnotary` (see
   `results/d2-write-paths.txt`).
 - **Trust on first enroll** is only as good as the moment of enrollment.
+
+## Uplink retry and planned backoff
+
+The uplink re-sends the head every interval (10 s in production). The registry
+classifies **every** upload, so while a rolled-back or forked card keeps
+reporting, each retry is logged as its own refused upload: the head statement's
+`rollback_count`/`fork_count` are refused-upload counts, not attack counts. In
+the Dec 2026 rig run, one staged rollback and one staged fork produced 74 and
+20 refused uploads for this reason (`results/rig/step5-rollback-fork-20261213-115918/`).
+
+**Planned (not in this hackathon build): exponential backoff after a refusal**,
+contained to `odo-uplink` (no notary change). After a `ROLLBACK`/`FORK` reply,
+the uplink waits 10 s, doubling to a 600 s (10 min) cap, and resets to the base
+interval on the next `OK`; a transient (registry unreachable) keeps the base
+interval. The pure helper is one function:
+
+```c
+/* prev = last backoff (0 if the last upload was not refused) */
+unsigned uplink_backoff(unsigned prev){ unsigned n = prev ? prev*2 : 10; return n>600?600:n; }
+```
+
+`upload_once` returns OK / refused (ROLLBACK·FORK) / transient; the main loop
+sets `backoff = refused ? uplink_backoff(backoff) : 0` and sleeps
+`backoff ? backoff : interval`. Deploying it rebuilds and re-pins `odo-uplink`.
