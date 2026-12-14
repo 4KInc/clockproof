@@ -161,6 +161,41 @@ claim("README.md", "M9 per-setting detection", f"{M9}/report.txt", "10/10 per se
 claim("README.md", "M9 detection latency range", f"{M9}/report.txt", f"latency {m9_lo:.2f}-{m9_hi:.2f} s")
 claim("README.md", "M9 metres not counted", f"{M9}/report.txt", "±0 mm")
 
+# ---- overnight at-rest soak: the exported bundle verifies, every anchor ----
+SOAK = "results/rig/soak-at-rest-20261214"
+import time as _time  # noqa: E402
+
+
+def _soak_res():
+    """Verify the soak bundle offline: return (recs, verify-result dict)."""
+    recs, _, _ = cc.verify_export(open(rpath(f"{SOAK}/soak.bin"), "rb").read(), None)
+    sidecar = open(rpath(f"{SOAK}/soak.receipts"), "rb").read()
+    stmt = open(rpath(f"{SOAK}/soak.statement"), "rb").read()
+    reg = open(rpath("examples/registry.pub"), "rb").read()
+    if len(reg) != 32:
+        reg = bytes.fromhex(reg.decode("ascii", "replace").strip())
+    # max_age huge so the claim tests the signatures, not the statement's freshness
+    res = cc.verify_anchors(recs, sidecar, stmt, reg, 10 ** 12, int(_time.time()), 300)
+    return recs, res
+
+
+_soak_recs, _soak = _soak_res()
+_soak_anch = [a for a in _soak["anchors"] if a["verdict"] == "VERIFIED"]
+_soak_bad = [a for a in _soak["anchors"]
+             if a["verdict"] not in ("VERIFIED", "orphan receipt (harmless)", "duplicate receipt (harmless)")]
+assert not _soak_bad, f"soak bundle has non-verified anchors: {_soak_bad}"
+claim("README.md", "soak anchors all verified", [f"{SOAK}/soak.bin", f"{SOAK}/soak.receipts", f"{SOAK}/soak.statement"],
+      f"{len(_soak_anch)} anchors, all `VERIFIED`")
+# odometer held at rest across the whole soak (head and every ANCHORED record equal)
+_soak_head_km = _soak_recs[-1]["dist_mm"] / 1e6
+assert all(r["dist_mm"] == _soak_recs[-1]["dist_mm"] for r in _soak_recs if r["name"] == "ANCHORED"), \
+    "soak: an ANCHORED record is off the held odometer"
+claim("README.md", "soak odometer held", f"{SOAK}/soak.bin", f"odometer held at {_soak_head_km:.3f} km")
+# the Step 5 incident counts are still carried in the signed head statement
+_si = _soak["statement"]["incidents"]
+claim("README.md", "soak incidents persisted", f"{SOAK}/soak.statement",
+      f"{_si['rollback_count']}/{_si['fork_count']} incident counts")
+
 # Stated, with no results file behind them (where each was recorded):
 UNBACKED = [
     ("README.md", "card B's head record sha256 at imaging time",

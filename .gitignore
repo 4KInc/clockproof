@@ -9,3 +9,6 @@ keys/
 __pycache__/
 *.pyc
 .venv/
+
+# registry databases hold the registry secret key — never commit
+*.sqlite
