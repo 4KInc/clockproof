@@ -758,8 +758,13 @@ def m7(pi, a):
             if time.time() - t > 300:
                 sys.exit("the Pi did not come back within 300 s")
             time.sleep(3)
-        pi.run("sudo -n sh -c 'UPLINK_INTERVAL=10 sh %s/cp-run.sh start %s %s >/tmp/cp-start.log 2>&1 </dev/null &'"
-               % (CP, a.registry, a.vin))
+        if getattr(a, "device_id", None):
+            # resume by device-ID hash (the chain was created/resumed without a VIN)
+            idenv, idarg = "DEVICE_ID=%s " % a.device_id, ""
+        else:
+            idenv, idarg = "", " " + a.vin
+        pi.run("sudo -n sh -c '%sUPLINK_INTERVAL=10 sh %s/cp-run.sh start %s%s >/tmp/cp-start.log 2>&1 </dev/null &'"
+               % (idenv, CP, a.registry, idarg))
         t_up = time.time()
         while not pi.status() and time.time() - t_up < 120:
             time.sleep(1)
@@ -914,6 +919,9 @@ def main(argv=None):
     p7.add_argument("--registry", default="192.168.2.1")
     p7.add_argument("--vin", default="CLOCKPROOF-DEMO-0001",
                     help="must match the live chain's GENESIS; the auto-restart after each pull passes it")
+    p7.add_argument("--device-id",
+                    help="resume by 32-hex device-ID hash instead of VIN (sets DEVICE_ID on the restart); "
+                         "use when the chain was device-ID resumed and no VIN is available")
     p7.add_argument("--poll", type=float, default=0.2)
     p9 = sub.add_parser("m9")
     p9.add_argument("--runs", type=int, default=10, help="runs per (k, speed) setting")
