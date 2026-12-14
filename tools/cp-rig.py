@@ -61,6 +61,53 @@ CKPT_M, CKPT_S = 100.0, 10.0   # notary defaults (cp_notary_cfg_default): a chec
 ALARMS = ("BLOCKER_SUSPECT", "SENSOR_MISMATCH", "SCALED_FEED")
 
 
+# ---- terminal UI (live display only; report.txt stays plain ASCII) --------------------
+# Colour is on only for an interactive terminal, and off under NO_COLOR or when piped,
+# so redirected output and the saved report never carry escape codes.
+_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None and os.environ.get("TERM") != "dumb"
+
+
+def _c(code):
+    return ("\033[%sm" % code) if _COLOR else ""
+
+
+C = {k: _c(v) for k, v in dict(
+    rst="0", b="1", dim="2", teal="38;5;44", cyan="38;5;51", grey="38;5;244",
+    white="38;5;255", green="38;5;46", red="38;5;196", yel="38;5;226", org="38;5;208").items()}
+
+_W = 68  # inner width of the boxes
+
+
+def banner(title, subtitle=""):
+    t = " %s " % title
+    top = "═" * max(0, _W - len(t))
+    print("\n" + C["teal"] + "╔═" + C["b"] + C["cyan"] + t + C["rst"] + C["teal"] + top + "╗" + C["rst"])
+    if subtitle:
+        pad = max(0, _W - len(subtitle))
+        print(C["teal"] + "║ " + C["rst"] + C["grey"] + subtitle + C["rst"] + " " * pad + C["teal"] + "║" + C["rst"])
+    print(C["teal"] + "╚" + "═" * (_W + 1) + "╝" + C["rst"])
+
+
+def rule(text):
+    t = " %s " % text.upper()
+    print("\n" + C["teal"] + "── " + C["b"] + C["white"] + t.strip() + C["rst"]
+          + C["teal"] + " " + "─" * max(0, _W - len(t)) + C["rst"])
+
+
+def _bar(frac, width=40):
+    f = max(0, min(width, int(round(frac * width))))
+    return C["cyan"] + "█" * f + C["grey"] + "░" * (width - f) + C["rst"]
+
+
+def paint(line):
+    """Colour PASS/FAIL tokens for the live print; the stored report line stays raw."""
+    if not _COLOR:
+        return line
+    out = line.replace("PASS", C["green"] + C["b"] + "PASS" + C["rst"])
+    out = out.replace("FAIL", C["red"] + C["b"] + "FAIL" + C["rst"])
+    return out
+
+
 # ---- analysis (pure, tested) ----------------------------------------------------------
 
 def parse_trace(lines):
@@ -355,15 +402,20 @@ class Pi:
 
 
 def ask(msg):
-    input("\n>>> %s\n    press Enter when done " % msg)
+    print("\n" + C["org"] + C["b"] + " ▶ " + C["rst"] + C["white"] + msg + C["rst"])
+    input(C["cyan"] + "   press " + C["b"] + "Enter" + C["rst"] + C["cyan"] + " when done " + C["rst"])
 
 
 def countdown(secs, what):
     end = time.time() + secs
     while time.time() < end:
-        print("\r    %s: %3d s left " % (what, int(end - time.time())), end="", flush=True)
+        left = int(end - time.time()) + 1
+        frac = 1.0 - (end - time.time()) / secs if secs else 1.0
+        print("\r   " + C["teal"] + what + C["rst"] + "  " + _bar(frac) + "  "
+              + C["white"] + "%3d s" % left + C["rst"] + " ", end="", flush=True)
         time.sleep(1)
-    print()
+    print("\r   " + C["teal"] + what + C["rst"] + "  " + _bar(1.0) + "  "
+          + C["green"] + C["b"] + "done " + C["rst"] + " " * 6)
 
 
 class Report:
@@ -373,7 +425,7 @@ class Report:
         self.lines = []
 
     def __call__(self, line=""):
-        print(line)
+        print(paint(line))
         self.lines.append(line)
 
     def save(self, name, data):
@@ -457,16 +509,18 @@ def m5(pi, a):
     rep = Report("m5")
     if not pi.status():
         sys.exit("no /dev/odo/status: start the stack first (cp-run.sh start)")
-    print("M5: the wheel must be spinning, with the blocker switch closed (A counting).")
+    banner("M5 · BLOCKER SWITCH", "wheel spinning, blocker switch closed (A counting) — %d trials" % a.trials)
     pi.trace_start()
     for i in range(1, a.trials + 1):
-        ask("Trial %d/%d: flip the blocker switch OFF (open: A stops), with the wheel spinning" % (i, a.trials))
+        rule("trial %d of %d" % (i, a.trials))
+        ask("Flip the blocker switch OFF (open: A stops), with the wheel spinning")
         pi.mark("trial %d open" % i)
         countdown(a.hold, "hold it open")
         ask("Flip the blocker switch back ON (closed)")
         pi.mark("trial %d close" % i)
         countdown(a.settle, "settling")
-    ask("Normal running: switch ON, wheel spinning; %d minutes with no false alarm. Ready?" % a.normal_min)
+    rule("normal running (no false alarm)")
+    ask("Switch ON, wheel spinning; %d minutes with no false alarm. Ready?" % a.normal_min)
     pi.mark("normal start")
     countdown(a.normal_min * 60, "normal running")
     pi.mark("normal end")
@@ -688,13 +742,15 @@ def m7(pi, a):
     if not pi.status():
         sys.exit("no /dev/odo/status: start the stack first (cp-run.sh start)")
     recs, _, _ = cpchain.verify_export(pi.chain())
+    banner("M7 · POWER PULLS", "wheel spinning, pull the USB-C power mid-spin — %d pulls" % a.trials)
     rep("M7 power pulls, %s; chain at start %d records" % (time.strftime("%Y-%m-%d %H:%M:%S"), len(recs)))
     rep("%-6s %-9s %-9s %-11s %-10s %-11s %-9s %s" % ("pull", "reported", "durable", "POWERLOSS", "loss m",
                                                        "allowed m", "speed", "result"))
     oks = 0
     for i in range(1, a.trials + 1):
         before = sum(1 for x in recs if x["name"] == "POWERLOSS")
-        print("\nPull %d/%d: wheel spinning; pull the Pi's USB-C power while the counter runs." % (i, a.trials))
+        rule("pull %d of %d" % (i, a.trials))
+        print(C["white"] + "   wheel spinning; pull the Pi's USB-C power while the counter runs." + C["rst"])
         last, speed = watch_until_down(pi, a.poll)
         ask("Power is off. Plug it back in")
         t = time.time()
