@@ -1,0 +1,7 @@
+M7 power pulls, 2026-12-14 15:50:43; chain at start 5901 records
+pull   reported  durable   POWERLOSS   loss m     allowed m   speed     result
+1      5901      5901      5902        1.650      1.998       0.20      PASS (verifies)
+2      5914      5914      5915        0.600      2.081       0.20      PASS (verifies)
+3      5917      5917      5918        1.700      2.064       0.20      PASS (verifies)
+Allowed loss = one checkpoint interval (min of 100 m and 10 s at the speed) + the status poll (0.2 s).
+M7: 3/3 pulls passed; PASSED

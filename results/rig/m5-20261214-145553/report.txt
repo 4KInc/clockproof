@@ -1,0 +1,10 @@
+M5 blocker switch on the rig, 2026-12-14 14:59:12; chain 5875 records, verifies
+Latency = BLOCKER_SUSPECT time - first trace sample at A's final count (Pi clock).
+trial  seq        latency s      A tick ms   B ticks      mm (record)  result
+1      5848       2.309          1935.0      9            450          PASS
+2      5852       2.309          586.7       9            450          PASS
+3      5856       2.234          890.0       9            450          PASS
+Latency from A's last tick: 2.234 to 2.309 s. From the flip itself: up to that, and at most one A tick (1935.0 ms here) + 15 ms less.
+Normal running: 121 s, A 487 ticks, B 488 ticks; alarms: none -> PASS
+M5: 3/3 trials within 2.5 s; PASSED
+note: no trusted key given: checked against the key GENESIS names (self-consistent only)

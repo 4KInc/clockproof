@@ -1,0 +1,8 @@
+=== preflight (after restore card G) ===
+OK    /data/opt/clockproof/odo-notary
+OK    /data/home/qnxuser/cp/odo-notary
+OK    /data/opt/clockproof/odo-uplink
+OK    /data/home/qnxuser/cp/odo-uplink
+OK    /data/home/qnxuser/cp/cp-run.sh
+--- date check ---
+Pi UTC clock: 2026-12-14 20:07:34

@@ -18,6 +18,27 @@ signs every reading into a hash chain, refuses and signs every attempt to write 
 it, and reports to a registry that refuses any history older than one it has
 already seen.
 
+## See it run
+
+The attacks and detections, reproduced on camera on the real Pi 5 and wheel. The
+primary evidence is the original runs in [Proof](#proof); these are the same
+events filmed live, each linked to its own logged run.
+
+**Card-image rollback → fork → restore** ([`step5-video`](results/rig/step5-video-20261214-104908/)):
+
+| | |
+|---|---|
+| ![rollback](docs/media/step5-rollback.gif) | Restore an older card image onto the real device — the registry refuses every upload as `ROLLBACK`, head seq 5389 behind the anchored seq 5786. |
+| ![fork](docs/media/step5-fork.gif) | Drive the restored card past the anchor (a real wheel turn, caught on the second witness) — the forked chain verifies internally (`CHAIN OK`, 5,795 records) yet the registry rejects it as `FORK`, seq 5787 not chaining from 5786. |
+| ![verified](docs/media/step5-verified.gif) | Restore the genuine card — clean resume, certificate `VERIFIED` at 275.842 km, 5,792 records, the attack still carried in the signed incident history. |
+
+**Detection on the real wheel:**
+
+| | |
+|---|---|
+| ![M5 blocker](docs/media/m5-blocker.gif) | **M5** — cut Hall feed A while the wheel spins: `BLOCKER_SUSPECT` 3/3, latency 2.23-2.31 s, no false alarm in the baseline leg. [`report`](results/rig/m5-20261214-145553/report.txt) |
+| ![M7 power pull](docs/media/m7-powerloss.gif) | **M7** — hard power-off mid-spin: the chain verifies, one `POWERLOSS` per pull, 3/3, metres lost 0.60-1.70 m. [`report`](results/rig/m7-20261214-155038/report.txt) |
+
 ## How it works: three parties
 
 ```

@@ -1,0 +1,9 @@
+# Binary pins for the filmed Step 5 re-run (eefbecd-equivalent production build,
+# same as the original Step 5 after-restore preflights). Check after EVERY boot.
+6d845dbaad47f973773d163a171d6e675d524be42466783a92c960147aee48b2  odo-notary
+ed897f33ddc33c5be9fb7284e06b5a35441b77247941f9ce81b10899feb65660  odo-uplink
+95a68c8d1a2405b55ca20cb9481547e04627c4ca4bebdfe2bc86c0eb3be7f51a  cp-run.sh
+# files on the Pi:
+#   /data/opt/clockproof/odo-notary, /data/home/qnxuser/cp/odo-notary  -> 6d845dba
+#   /data/opt/clockproof/odo-uplink, /data/home/qnxuser/cp/odo-uplink  -> ed897f33
+#   /data/home/qnxuser/cp/cp-run.sh                                    -> 95a68c8d

@@ -196,6 +196,44 @@ _si = _soak["statement"]["incidents"]
 claim("README.md", "soak incidents persisted", f"{SOAK}/soak.statement",
       f"{_si['rollback_count']}/{_si['fork_count']} incident counts")
 
+# ---- Step 5 reproduced on camera (step5-video) + M5/M7 re-takes (See it run) ----
+STEP5V = "results/rig/step5-video-20261214-104908"
+M5V = "results/rig/m5-20261214-145553"
+M7V = "results/rig/m7-20261214-155038"
+
+# the three filmed verdicts, recomputed from the exported chains + the bundle verdicts
+_rbn, _rbh = export_head(f"{STEP5V}/A-rollback-export.bin")
+_rbj = load_json(f"{STEP5V}/rollback-verify.json")
+assert _rbj["statement"]["verdict"] == "ROLLBACK", "step5-video rollback not ROLLBACK"
+claim("README.md", "step5-video rollback", [f"{STEP5V}/A-rollback-export.bin", f"{STEP5V}/rollback-verify.json"],
+      f"head seq {_rbh['seq']} behind the anchored seq {_rbj['statement']['anchored_seq']}")
+
+_fkn, _fkh = export_head(f"{STEP5V}/A-forked-export.bin")
+_fkj = load_json(f"{STEP5V}/fork-verify.json")
+assert _fkj["statement"]["verdict"] == "FORK" and _fkj["ok"], "step5-video fork not FORK/CHAIN OK"
+claim("README.md", "step5-video fork", [f"{STEP5V}/A-forked-export.bin", f"{STEP5V}/fork-verify.json"],
+      f"`CHAIN OK`, {_fkn:,} records")
+
+_rsn, _rsh = export_head(f"{STEP5V}/G-resumed-export.bin")
+_rsj = load_json(f"{STEP5V}/resumed-verify.json")
+assert _rsj["overall"] == "VERIFIED", "step5-video resume not VERIFIED"
+claim("README.md", "step5-video verified", [f"{STEP5V}/G-resumed-export.bin", f"{STEP5V}/resumed-verify.json"],
+      f"`VERIFIED` at {_rsh['dist_mm'] / 1e6:.3f} km, {_rsn:,} records")
+
+# M5 re-take: blocker-switch trial table
+_m5v = table_rows(f"{M5V}/report.txt", r"\s*(\d+)\s+\d+\s+([\d.]+)\s+\S+\s+\d+\s+\d+\s+(PASS|FAIL)")
+_m5v_pass = sum(1 for m in _m5v if m.group(3) == "PASS")
+_m5v_lat = [float(m.group(2)) for m in _m5v]
+claim("README.md", "M5 re-take trials", f"{M5V}/report.txt", f"`BLOCKER_SUSPECT` {_m5v_pass}/{len(_m5v)}")
+claim("README.md", "M5 re-take latency", f"{M5V}/report.txt", f"latency {min(_m5v_lat):.2f}-{max(_m5v_lat):.2f} s")
+
+# M7 re-take: power-pull table
+_m7v = table_rows(f"{M7V}/report.txt", r"\s*(\d+)\s+\d+\s+\d+\s+\d+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+(PASS|FAIL)")
+_m7v_pass = sum(1 for m in _m7v if m.group(3) == "PASS")
+_m7v_loss = [float(m.group(2)) for m in _m7v]
+claim("README.md", "M7 re-take pulls", f"{M7V}/report.txt", f"one `POWERLOSS` per pull, {_m7v_pass}/{len(_m7v)}")
+claim("README.md", "M7 re-take loss", f"{M7V}/report.txt", f"metres lost {min(_m7v_loss):.2f}-{max(_m7v_loss):.2f} m")
+
 # Stated, with no results file behind them (where each was recorded):
 UNBACKED = [
     ("README.md", "card B's head record sha256 at imaging time",
