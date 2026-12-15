@@ -56,35 +56,7 @@ The physical attack is a 30-second card swap: pull the device's SD card, write a
 
 ## How it works: three parties
 
-```mermaid
-flowchart LR
-    subgraph CAR["CAR · QNX 8.0 · Raspberry Pi 5"]
-        direction TB
-        S["odo-sampler<br/>counts ticks A and B"]
-        N["odo-notary<br/>signs every reading (Ed25519, hash chain)<br/>refuses writes and signs each refusal"]
-        U["odo-uplink<br/>sends new records every interval"]
-        S --> N --> U
-    end
-
-    subgraph REG["REGISTRY"]
-        direction TB
-        R["checks every signature, link and rule<br/>anchors the latest record<br/>flags ROLLBACK · FORK · UNKNOWN_KEY"]
-        RC["signs a RECEIPT<br/>(Ed25519, registry key)"]
-        R --> RC
-    end
-
-    subgraph BUY["BUYER"]
-        B["gets the chain export and a certificate:<br/>VERIFIED · ROLLBACK · FORK · UNKNOWN KEY · TAMPERED<br/>with what was and wasn't checked"]
-    end
-
-    U -->|new records| R
-    RC -->|receipt stored in the chain's receipts file,<br/>car signs ANCHORED committing to it| N
-    N -.->|chain export + independent verify| B
-
-    style CAR fill:#e8f8f8,stroke:#38c7c7,color:#0b2b2b
-    style REG fill:#fff6e3,stroke:#e8b946,color:#3a2e07
-    style BUY fill:#eef1f5,stroke:#9aa6b2,color:#1d2630
-```
+![How Clockproof works: the car (odo-sampler, odo-notary, odo-uplink) signs every reading into a hash chain and sends new records to a registry, which checks every signature, link and rule, anchors the latest record, flags ROLLBACK/FORK/UNKNOWN_KEY and signs a receipt the car anchors; a buyer gets the chain export and a VERIFIED/ROLLBACK/FORK/TAMPERED certificate from independent verification](docs/media/three-parties.png)
 
 1. **The car signs.** Every record (checkpoint, boot, power loss, blocker, tamper
    attempt...) is 192 bytes, signed with the device key and linked to the one
@@ -168,8 +140,9 @@ on the device). There is no GNSS position, wall-clock time of day or driver data
 The device ID is a hash of the VIN; the registry's enrollment table maps one to the
 other. A registry can also enrol a device by that hash alone (`enroll --vin-hash`),
 without the VIN in hand — useful when a device's chain outlives the record of its
-VIN. The notary has the symmetric escape hatch on the device: `odo-notary -D
-<device_id_hex>` resumes an existing chain by its device ID (never creates one),
+VIN. The notary has the symmetric escape hatch on the device:
+`odo-notary -D <device_id_hex>` resumes an existing chain by its device ID (never
+creates one),
 signing a `CONFIG` record "resumed by device id (VIN not presented)" into the chain.
 Enrollment is the trusted install step either way; using the hash skips only the
 check that the device ID is the hash of a particular car's VIN. The signed head
@@ -225,8 +198,9 @@ acknowledged record survives a power pull at that setting is what M7 measures.
 ## Build and run
 
 Verify a chain yourself, no hardware (Python 3 with PyNaCl): a small signed example
-chain is in [`examples/`](examples/). `tools/cp-verify.py examples/chain.bin
-examples/chain.pub` checks every link and signature and prints the timeline; add
+chain is in [`examples/`](examples/).
+`tools/cp-verify.py examples/chain.bin examples/chain.pub` checks every link and
+signature and prints the timeline; add
 `--tamper-demo` to see a flipped byte caught. See [`examples/README.md`](examples/README.md).
 
 Host tests (macOS or Linux, Python 3 with PyNaCl in `.venv`):
@@ -267,8 +241,9 @@ PASS/FAIL report to `results/rig/`: `tools/cp-rig.py m1 magnet|pico` (inputs),
 `tools/cp-rig.py m5` (blocker switch: latency per flip, then 10 minutes without a false
 alarm), `tools/cp-rig.py m7` (power pulls), and `tools/run-m2.sh` (the counting gate).
 
-Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`), `cp-verify.py
---tamper-demo` (one flipped byte), `scripts/target/cp-attack.py` (every write path).
+Demos: `tools/demo-rollback.sh` (restore, `ROLLBACK`, `FORK`),
+`cp-verify.py --tamper-demo` (one flipped byte), `scripts/target/cp-attack.py`
+(every write path).
 
 ## Repository
 
