@@ -50,18 +50,34 @@ The physical attack is a 30-second card swap: pull the device's SD card, write a
 
 ## How it works: three parties
 
-```
-  CAR (QNX, Pi 5)                       REGISTRY                      BUYER
-  ───────────────                       ────────                      ─────
-  odo-sampler  counts ticks A and B
-  odo-notary   signs every reading      checks every signature,       gets the chain export
-               (Ed25519, hash chain),   link and rule; anchors the    and a certificate:
-               refuses writes and       latest record; flags          VERIFIED, ROLLBACK,
-               signs each refusal       ROLLBACK, FORK, UNKNOWN_KEY   FORK, UNKNOWN KEY or
-  odo-uplink   sends new records  ───▶  signs a RECEIPT ─────────┐      TAMPERED, with what
-               every interval           (Ed25519, registry key)  │      was and wasn't checked
-               stores receipt in    ◀──────────────────────────┘
-               <chain>.receipts; car signs ANCHORED committing to it
+```mermaid
+flowchart LR
+    subgraph CAR["CAR · QNX 8.0 · Raspberry Pi 5"]
+        direction TB
+        S["odo-sampler<br/>counts ticks A and B"]
+        N["odo-notary<br/>signs every reading (Ed25519, hash chain)<br/>refuses writes and signs each refusal"]
+        U["odo-uplink<br/>sends new records every interval"]
+        S --> N --> U
+    end
+
+    subgraph REG["REGISTRY"]
+        direction TB
+        R["checks every signature, link and rule<br/>anchors the latest record<br/>flags ROLLBACK · FORK · UNKNOWN_KEY"]
+        RC["signs a RECEIPT<br/>(Ed25519, registry key)"]
+        R --> RC
+    end
+
+    subgraph BUY["BUYER"]
+        B["gets the chain export and a certificate:<br/>VERIFIED · ROLLBACK · FORK · UNKNOWN KEY · TAMPERED<br/>with what was and wasn't checked"]
+    end
+
+    U -->|new records| R
+    RC -->|receipt stored in the chain's receipts file,<br/>car signs ANCHORED committing to it| N
+    N -.->|chain export + independent verify| B
+
+    style CAR fill:#e8f8f8,stroke:#38c7c7,color:#0b2b2b
+    style REG fill:#fff6e3,stroke:#e8b946,color:#3a2e07
+    style BUY fill:#eef1f5,stroke:#9aa6b2,color:#1d2630
 ```
 
 1. **The car signs.** Every record (checkpoint, boot, power loss, blocker, tamper
