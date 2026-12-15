@@ -12,3 +12,4 @@ __pycache__/
 
 # registry databases hold the registry secret key — never commit
 *.sqlite
+docs/superpowers/
