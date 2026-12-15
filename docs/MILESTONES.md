@@ -3,6 +3,13 @@
 A milestone passes only on its measured exit test, logged in `results/`. Status as
 of 2026-12-06.
 
+The rig milestones on camera (each links to its logged run in the table below):
+
+| Blocker — one feed cut (M5) | Both feeds cut (M6) | Hard power pull (M7) |
+|---|---|---|
+| ![M5 blocker](media/m5-blocker.gif) | ![M6 both feeds](media/m6-bothfeeds.gif) | ![M7 power loss](media/m7-powerloss.gif) |
+| `BLOCKER_SUSPECT`, 10/10 | `BLOCKER_SUSPECT{2}` by IMU (5 signed fires) | chain verifies, one `POWERLOSS`, 10/10 |
+
 | ID | What | Exit test (measured) | Status |
 |---|---|---|---|
 | M0 | Toolchain, repo, `hello` on the Pi | `scripts/build.sh && scripts/deploy.sh && ssh qnxpi.local cp/hello` | **Passed** ([`m0-hello.txt`](../results/m0-hello.txt)) |

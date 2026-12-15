@@ -18,6 +18,10 @@ signs every reading into a hash chain, refuses and signs every attempt to write 
 it, and reports to a registry that refuses any history older than one it has
 already seen.
 
+![The Clockproof rig: a TT-motor wheel driven on a Raspberry Pi 5, read by two independent Hall sensors](docs/media/hero-wheel.gif)
+
+*The rig: a TT-motor wheel on a Pi 5 running QNX 8.0, read by two independent Hall sensors and an MPU-6050 IMU.*
+
 ## See it run
 
 The attacks and detections, reproduced on camera on the real Pi 5 and wheel. The
@@ -26,8 +30,11 @@ events filmed live, each linked to its own logged run.
 
 **Card-image rollback → fork → restore** ([`step5-video`](results/rig/step5-video-20261214-104908/)):
 
+The physical attack is a 30-second card swap: pull the device's SD card, write an older image onto it, slot it back.
+
 | | |
 |---|---|
+| ![card swap](docs/media/card-swap.gif) | The attack, in hand — pull the real card and restore an older image of the same device. Then the car reports, and the registry reacts: |
 | ![rollback](docs/media/step5-rollback.gif) | Restore an older card image onto the real device — the registry refuses every upload as `ROLLBACK`, head seq 5389 behind the anchored seq 5786. |
 | ![fork](docs/media/step5-fork.gif) | Drive the restored card past the anchor (a real wheel turn, caught on the second witness) — the forked chain verifies internally (`CHAIN OK`, 5,795 records) yet the registry rejects it as `FORK`, seq 5787 not chaining from 5786. |
 | ![verified](docs/media/step5-verified.gif) | Restore the genuine card — clean resume, certificate `VERIFIED` at 275.842 km, 5,792 records, the attack still carried in the signed incident history. |
@@ -37,6 +44,7 @@ events filmed live, each linked to its own logged run.
 | | |
 |---|---|
 | ![M5 blocker](docs/media/m5-blocker.gif) | **M5** — cut Hall feed A while the wheel spins: `BLOCKER_SUSPECT` 3/3, latency 2.23-2.31 s, no false alarm in the baseline leg. [`report`](results/rig/m5-20261214-145553/report.txt) |
+| ![M6 both feeds](docs/media/m6-bothfeeds.gif) | **M6** — cut *both* Hall feeds: the MPU-6050 motion rule still feels the wheel and signs `BLOCKER_SUSPECT{2}`. Proven on the signed chain — **5 fires** (both feeds silent, motor felt), and no fire on single-feed cuts; this clip is the rig b-roll, not that run. [`report`](results/rig/m6-20261210-fires/report.txt) |
 | ![M7 power pull](docs/media/m7-powerloss.gif) | **M7** — hard power-off mid-spin: the chain verifies, one `POWERLOSS` per pull, 3/3, metres lost 0.60-1.70 m. [`report`](results/rig/m7-20261214-155038/report.txt) |
 
 ## How it works: three parties
