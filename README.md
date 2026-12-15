@@ -40,15 +40,19 @@ The physical attack is a 30-second card swap: pull the device's SD card, write a
 | ![fork](docs/media/step5-fork.gif) | ![verified](docs/media/step5-verified.gif) |
 | **`FORK`** — drive the restored card past the anchor (a real wheel turn, caught on the second witness): the forked chain verifies internally (`CHAIN OK`, 5,795 records) yet the registry rejects it, seq 5787 not chaining from 5786. | **`VERIFIED`** — restore the genuine card: clean resume, certificate `VERIFIED` at 275.842 km, 5,792 records, the attack still carried in the signed incident history. |
 
-**Detection on the real wheel:**
+**Detection on the real wheel** — the attack on the rig (left), then the signed verdict on screen (right):
 
-| ![M5 blocker](docs/media/m5-blocker.gif) | ![M6 both feeds](docs/media/m6-bothfeeds.gif) |
+| ![cutting a Hall feed with the blocker switch](docs/media/switch-flip.gif) | ![M5 BLOCKER_SUSPECT verdict](docs/media/m5-blocker.gif) |
 |:--:|:--:|
-| **M5** — cut Hall feed A while the wheel spins: `BLOCKER_SUSPECT` 3/3, latency 2.23-2.31 s, no false alarm in the baseline leg. [`report`](results/rig/m5-20261214-145553/report.txt) | **M6** — cut *both* Hall feeds: the MPU-6050 motion rule still feels the wheel and signs `BLOCKER_SUSPECT{2}`. Proven on the signed chain — **5 fires** (both feeds silent, motor felt), no fire on single-feed cuts; this clip is the rig b-roll, not that run. [`report`](results/rig/m6-20261210-fires/report.txt) |
+| **The attack** — flip the SPST blocker switch to cut Hall feed A while the wheel spins. | **M5** — the second feed keeps counting: `BLOCKER_SUSPECT` 3/3, latency 2.23-2.31 s, no false alarm in the baseline leg. [`report`](results/rig/m5-20261214-145553/report.txt) |
+| ![pulling the USB-C power mid-spin](docs/media/power-yank.gif) | ![M7 POWERLOSS verdict](docs/media/m7-powerloss.gif) |
+| **The attack** — yank the USB-C power mid-spin. | **M7** — the chain verifies, one `POWERLOSS` per pull, 3/3, metres lost 0.60-1.70 m. [`report`](results/rig/m7-20261214-155038/report.txt) |
 
-![M7 power pull](docs/media/m7-powerloss.gif)
+**Cut *both* feeds** and the onboard motion sensor still catches it:
 
-**M7** — hard power-off mid-spin: the chain verifies, one `POWERLOSS` per pull, 3/3, metres lost 0.60-1.70 m. [`report`](results/rig/m7-20261214-155038/report.txt)
+| ![cutting both Hall feeds](docs/media/m6-bothfeeds.gif) |
+|:--:|
+| **M6** — cut *both* Hall feeds: the MPU-6050 motion rule still feels the wheel and signs `BLOCKER_SUSPECT{2}`. Proven on the signed chain — **5 fires** (both feeds silent, motor felt), no fire on single-feed cuts; this clip is the rig b-roll, not that run. [`report`](results/rig/m6-20261210-fires/report.txt) |
 
 ## How it works: three parties
 
