@@ -22,6 +22,8 @@ already seen.
 
 *The rig: a TT-motor wheel on a Pi 5 running QNX 8.0, read by two independent Hall sensors and an MPU-6050 IMU.*
 
+**▶ Watch the 3-minute demo: [youtu.be/nw3Np6ECTb0](https://youtu.be/nw3Np6ECTb0)**
+
 ## See it run
 
 The attacks and detections, reproduced on camera on the real Pi 5 and wheel. The
